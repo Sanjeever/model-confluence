@@ -66,6 +66,12 @@ export const providerTemplates: Array<{ name: string; chat_completions: string; 
     messages: 'https://token-plan.maas.qianwenaiapi.com/apps/anthropic/v1/messages',
   },
   {
+    name: 'OpenCode Go',
+    chat_completions: 'https://opencode.ai/inference/go/openai/v1/chat/completions',
+    responses: 'https://opencode.ai/inference/go/openai/v1/responses',
+    messages: 'https://opencode.ai/inference/go/anthropic/v1/messages',
+  },
+  {
     name: 'OpenRouter',
     chat_completions: 'https://openrouter.ai/api/v1/chat/completions',
     responses: 'https://openrouter.ai/api/v1/responses',

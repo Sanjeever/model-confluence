@@ -446,6 +446,9 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 			codex.ApplyHeaders(outbound.Header, credential.Auth, route.UpstreamModel, upstreamBody)
 		} else {
 			applyProviderHeaders(outbound.Header, route.Provider, route.Key.Secret)
+			if strings.EqualFold(outbound.URL.Hostname(), "opencode.ai") && strings.HasPrefix(outbound.URL.Path, "/inference/go/") {
+				applyOpenCodeHeaders(outbound.Header, body, accessKeyID, requestID)
+			}
 		}
 		attemptStarted := time.Now()
 		attemptID, err := h.startAttempt(store.AttemptStart{
