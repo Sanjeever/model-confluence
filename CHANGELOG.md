@@ -6,6 +6,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-17
+
+[Release notes](docs/releases/1.11.0.md)
+
 ### Added
 
 - The console follows the system language and supports English and Simplified Chinese. Change it at sign-in or in the administrator menu. The browser remembers your choice.
@@ -14,6 +18,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ### Changed
 
 - The console now bundles Geist Mono for monospaced text.
+- The README, guides and release notes are available in English and Simplified Chinese.
 
 ## [1.10.1] - 2026-12-02
 
@@ -92,7 +97,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Preserved omitted tool `strict` settings when converting to Responses and updated Tencent Cloud Token Plan endpoints. Reapply the template to update existing providers.
 
-[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.10.1...HEAD
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/Sanjeever/model-confluence/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/Sanjeever/model-confluence/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/Sanjeever/model-confluence/compare/v1.9.10...v1.10.0
 [1.9.10]: https://github.com/Sanjeever/model-confluence/compare/v1.9.9...v1.9.10

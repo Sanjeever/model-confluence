@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-17
+
+[发布说明](docs/releases/1.11.0.zh-CN.md)
+
 ### 新增
 
 - 管理后台支持英文与简体中文，默认跟随系统，可在登录页或管理员菜单切换，浏览器保存选择。
@@ -14,6 +18,7 @@
 ### 变更
 
 - 控制台等宽字体改用随程序分发的 Geist Mono。
+- README、使用指南和发布说明提供英文和简体中文版本。
 
 ## [1.10.1] - 2026-12-02
 
@@ -92,7 +97,8 @@
 
 - 转入 Responses 时保留工具 `strict` 未指定的语义。更新腾讯云 Token Plan 地址，已有供应商需重新应用模板。
 
-[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.10.1...HEAD
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/Sanjeever/model-confluence/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/Sanjeever/model-confluence/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/Sanjeever/model-confluence/compare/v1.9.10...v1.10.0
 [1.9.10]: https://github.com/Sanjeever/model-confluence/compare/v1.9.9...v1.9.10
