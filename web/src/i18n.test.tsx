@@ -6,6 +6,22 @@ import i18n, { preferredLanguage, resolveLanguage, setLanguage } from './i18n'
 import en from './locales/en.json'
 import zhCN from './locales/zh-CN.json'
 import LoginPage from './views/LoginPage'
+import { APIError } from './api'
+
+it('translates structured errors at display time and preserves upstream text', () => {
+  const error = new APIError(400, {
+    error_code: 'invalid_parameter',
+    error_params: { name: 'page_size' },
+    error: 'page_size 参数无效',
+  })
+  setLanguage('zh-CN')
+  expect(error.message).toBe('page_size 参数无效')
+  setLanguage('en')
+  expect(error.message).toBe('Invalid parameter page_size')
+  expect(new APIError(502, { error: 'upstream detail' }).message).toBe(
+    'upstream detail',
+  )
+})
 
 afterEach(() => {
   cleanup()

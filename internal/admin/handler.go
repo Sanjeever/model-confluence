@@ -96,7 +96,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	ip := h.clientIP.Resolve(r)
 	now := time.Now()
 	if !h.limiter.allowed(ip, now) {
-		httpx.WriteJSON(w, http.StatusTooManyRequests, map[string]string{"error": "登录失败次数过多，请稍后再试"})
+		httpx.WriteJSON(w, http.StatusTooManyRequests, map[string]string{"error_code": "login_rate_limited", "error": "登录失败次数过多，请稍后再试"})
 		return
 	}
 	var input struct {
@@ -107,18 +107,18 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.store.CheckAdminPassword(input.Password); err != nil {
 		h.limiter.failed(ip, now)
-		httpx.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": "密码错误"})
+		httpx.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error_code": "incorrect_password", "error": "密码错误"})
 		return
 	}
 	session, err := h.store.CreateSession()
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "无法创建登录会话"})
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error_code": "session_create_failed", "error": "无法创建登录会话"})
 		return
 	}
 	csrf, err := store.NewToken(24)
 	if err != nil {
 		h.store.DeleteSession(session.Token)
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "无法创建登录会话"})
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error_code": "session_create_failed", "error": "无法创建登录会话"})
 		return
 	}
 	h.limiter.reset(ip)
@@ -151,16 +151,16 @@ func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(input.NewPassword) < 12 {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "新密码至少需要 12 个字符"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "password_too_short", "error": "新密码至少需要 12 个字符"})
 		return
 	}
 	if err := h.store.CheckAdminPassword(input.CurrentPassword); err != nil {
-		httpx.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": "当前密码错误"})
+		httpx.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error_code": "incorrect_current_password", "error": "当前密码错误"})
 		return
 	}
 	h.logins.CancelOwner("")
 	if err := h.store.ResetAdminPassword(input.NewPassword); err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "无法修改密码"})
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error_code": "password_change_failed", "error": "无法修改密码"})
 		return
 	}
 	h.clearCookie(w, sessionCookie, true)
@@ -178,9 +178,8 @@ func (h *Handler) overview(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (h *Handler) performance(w http.ResponseWriter, r *http.Request) {
-	createdFrom, createdTo, err := requestTimeRange(r)
-	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+	createdFrom, createdTo, valid := requestTimeRange(w, r)
+	if !valid {
 		return
 	}
 	performance, err := h.store.PerformanceOverview(createdFrom, createdTo)
@@ -212,20 +211,19 @@ func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
 func (h *Handler) resetUpstreamKeyRuntime(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的上游密钥 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_upstream_key_id", "error": "无效的上游密钥 ID"})
 		return
 	}
 	if err := h.store.ResetUpstreamKeyRuntime(id); err != nil {
-		writeStoreError(w, err, "上游密钥不存在")
+		writeStoreError(w, err, "upstream_key_not_found", "上游密钥不存在")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) costs(w http.ResponseWriter, r *http.Request) {
-	createdFrom, createdTo, err := requestTimeRange(r)
-	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+	createdFrom, createdTo, valid := requestTimeRange(w, r)
+	if !valid {
 		return
 	}
 	usage, err := h.store.UsageBreakdown(createdFrom, createdTo, strings.TrimSpace(r.URL.Query().Get("virtual_model")))
@@ -254,9 +252,8 @@ func (h *Handler) listRequests(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	createdFrom, createdTo, err := requestTimeRange(r)
-	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+	createdFrom, createdTo, valid := requestTimeRange(w, r)
+	if !valid {
 		return
 	}
 	accessKeyID, ok := optionalIDQuery(w, r, "access_key_id")
@@ -279,7 +276,7 @@ func (h *Handler) requestDetail(w http.ResponseWriter, r *http.Request) {
 	detail, err := h.store.RequestDetail(r.PathValue("id"))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error": "使用记录不存在"})
+			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error_code": "request_not_found", "error": "使用记录不存在"})
 			return
 		}
 		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -365,7 +362,7 @@ func (h *Handler) createAccessKey(w http.ResponseWriter, r *http.Request) {
 	}
 	input.Name = strings.TrimSpace(input.Name)
 	if input.Name == "" {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "名称不能为空"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "name_required", "error": "名称不能为空"})
 		return
 	}
 	key, err := h.store.CreateAccessKey(input.Name, input.ExpiresAt)
@@ -379,7 +376,7 @@ func (h *Handler) createAccessKey(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) updateAccessKey(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的密钥 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_key_id", "error": "无效的密钥 ID"})
 		return
 	}
 	var input struct {
@@ -389,12 +386,12 @@ func (h *Handler) updateAccessKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if input.Enabled == nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "enabled 不能为空"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "missing_enabled", "error": "enabled 不能为空"})
 		return
 	}
 	if err := h.store.SetAccessKeyEnabled(id, *input.Enabled); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error": "访问密钥不存在"})
+			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error_code": "access_key_not_found", "error": "访问密钥不存在"})
 			return
 		}
 		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -406,7 +403,7 @@ func (h *Handler) updateAccessKey(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) editAccessKey(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的密钥 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_key_id", "error": "无效的密钥 ID"})
 		return
 	}
 	var input struct {
@@ -419,11 +416,11 @@ func (h *Handler) editAccessKey(w http.ResponseWriter, r *http.Request) {
 	}
 	input.Name = strings.TrimSpace(input.Name)
 	if input.Name == "" {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "名称不能为空"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "name_required", "error": "名称不能为空"})
 		return
 	}
 	if err := h.store.UpdateAccessKey(id, input.Name, input.ExpiresAt, input.Enabled); err != nil {
-		writeStoreError(w, err, "访问密钥不存在")
+		writeStoreError(w, err, "access_key_not_found", "访问密钥不存在")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -432,12 +429,12 @@ func (h *Handler) editAccessKey(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) deleteAccessKey(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的密钥 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_key_id", "error": "无效的密钥 ID"})
 		return
 	}
 	result, err := h.store.DeleteAccessKey(id)
 	if err != nil {
-		writeStoreError(w, err, "访问密钥不存在")
+		writeStoreError(w, err, "access_key_not_found", "访问密钥不存在")
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, result)
@@ -446,12 +443,12 @@ func (h *Handler) deleteAccessKey(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) getProvider(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的供应商 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_provider_id", "error": "无效的供应商 ID"})
 		return
 	}
 	provider, err := h.store.GetProvider(id)
 	if err != nil {
-		writeStoreError(w, err, "供应商不存在")
+		writeStoreError(w, err, "provider_not_found", "供应商不存在")
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, provider)
@@ -468,7 +465,7 @@ func (h *Handler) listProviders(w http.ResponseWriter, r *http.Request) {
 	}
 	authType := strings.TrimSpace(r.URL.Query().Get("auth_type"))
 	if authType != "" && authType != "bearer" && authType != "x-api-key" && authType != "custom" && authType != "oauth" {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "auth_type 参数无效"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_auth_type", "error": "auth_type 参数无效"})
 		return
 	}
 	providers, err := h.store.ListProvidersPage(page, pageSize, strings.TrimSpace(r.URL.Query().Get("name")), authType, enabled)
@@ -491,14 +488,14 @@ func (h *Handler) listProviderOptions(w http.ResponseWriter, _ *http.Request) {
 func (h *Handler) providerModels(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的供应商 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_provider_id", "error": "无效的供应商 ID"})
 		return
 	}
 	models, err := h.tester.ListProviderModels(r.Context(), id)
 	if err != nil {
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
-			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error": "供应商不存在"})
+			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error_code": "provider_not_found", "error": "供应商不存在"})
 		case errors.Is(err, gateway.ErrProviderNoEndpoint), errors.Is(err, gateway.ErrProviderNoKey), errors.Is(err, gateway.ErrProviderModelsUnsupported):
 			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		default:
@@ -529,7 +526,7 @@ func (h *Handler) updateProvider(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) editProvider(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的供应商 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_provider_id", "error": "无效的供应商 ID"})
 		return
 	}
 	input, ok := decodeProviderInput(w, r)
@@ -537,7 +534,7 @@ func (h *Handler) editProvider(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.store.UpdateProvider(id, input); err != nil {
-		writeStoreError(w, err, "供应商不存在")
+		writeStoreError(w, err, "provider_not_found", "供应商不存在")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -546,16 +543,16 @@ func (h *Handler) editProvider(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) deleteProvider(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的供应商 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_provider_id", "error": "无效的供应商 ID"})
 		return
 	}
 	result, err := h.store.DeleteProvider(id)
 	if errors.Is(err, store.ErrProviderInUse) {
-		httpx.WriteJSON(w, http.StatusConflict, map[string]string{"error": "供应商仍被模型路由使用，请先修改或删除相关模型路由"})
+		httpx.WriteJSON(w, http.StatusConflict, map[string]string{"error_code": "provider_in_use", "error": "供应商仍被模型路由使用，请先修改或删除相关模型路由"})
 		return
 	}
 	if err != nil {
-		writeStoreError(w, err, "供应商不存在")
+		writeStoreError(w, err, "provider_not_found", "供应商不存在")
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, result)
@@ -564,12 +561,12 @@ func (h *Handler) deleteProvider(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) getModel(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的模型 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_model_id", "error": "无效的模型 ID"})
 		return
 	}
 	model, err := h.store.GetVirtualModel(id)
 	if err != nil {
-		writeStoreError(w, err, "模型路由不存在")
+		writeStoreError(w, err, "route_not_found", "模型路由不存在")
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, model)
@@ -612,12 +609,12 @@ func (h *Handler) updateModel(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) testModel(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的模型 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_model_id", "error": "无效的模型 ID"})
 		return
 	}
 	model, err := h.store.VirtualModelName(id)
 	if err != nil {
-		writeStoreError(w, err, "模型路由不存在")
+		writeStoreError(w, err, "route_not_found", "模型路由不存在")
 		return
 	}
 	var input struct {
@@ -628,7 +625,7 @@ func (h *Handler) testModel(w http.ResponseWriter, r *http.Request) {
 	}
 	input.Prompt = strings.TrimSpace(input.Prompt)
 	if input.Prompt == "" {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "测试内容不能为空"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "missing_prompt", "error": "测试内容不能为空"})
 		return
 	}
 	status, body, requestID := h.tester.TestModel(r.Context(), model, input.Prompt)
@@ -638,7 +635,7 @@ func (h *Handler) testModel(w http.ResponseWriter, r *http.Request) {
 	}
 	var response json.RawMessage
 	if err := json.Unmarshal(body, &response); err != nil {
-		httpx.WriteJSON(w, http.StatusBadGateway, map[string]string{"error": "模型返回了无效的 JSON", "request_id": requestID})
+		httpx.WriteJSON(w, http.StatusBadGateway, map[string]string{"error_code": "invalid_model_response", "error": "模型返回了无效的 JSON", "request_id": requestID})
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"request_id": requestID, "response": response})
@@ -659,7 +656,7 @@ func gatewayErrorMessage(body []byte) string {
 func (h *Handler) editModel(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的模型 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_model_id", "error": "无效的模型 ID"})
 		return
 	}
 	input, ok := h.decodeModelInput(w, r)
@@ -667,7 +664,7 @@ func (h *Handler) editModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.store.UpdateVirtualModel(id, input); err != nil {
-		writeStoreError(w, err, "模型路由不存在")
+		writeStoreError(w, err, "route_not_found", "模型路由不存在")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -676,12 +673,12 @@ func (h *Handler) editModel(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) deleteModel(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的模型 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_model_id", "error": "无效的模型 ID"})
 		return
 	}
 	result, err := h.store.DeleteVirtualModel(id)
 	if err != nil {
-		writeStoreError(w, err, "模型路由不存在")
+		writeStoreError(w, err, "route_not_found", "模型路由不存在")
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, result)
@@ -690,7 +687,7 @@ func (h *Handler) deleteModel(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) updateEnabled(w http.ResponseWriter, r *http.Request, update func(int64, bool) error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的 ID"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_id", "error": "无效的 ID"})
 		return
 	}
 	var input struct {
@@ -700,12 +697,12 @@ func (h *Handler) updateEnabled(w http.ResponseWriter, r *http.Request, update f
 		return
 	}
 	if input.Enabled == nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "enabled 不能为空"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "missing_enabled", "error": "enabled 不能为空"})
 		return
 	}
 	if err := update(id, *input.Enabled); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error": "记录不存在"})
+			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error_code": "record_not_found", "error": "记录不存在"})
 			return
 		}
 		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -732,42 +729,42 @@ func decodeProviderInput(w http.ResponseWriter, r *http.Request) (store.CreatePr
 	input.AuthHeader = strings.TrimSpace(input.AuthHeader)
 	if input.Kind == store.ProviderCodexOAuth || input.Kind == store.ProviderAntigravityOAuth {
 		if input.Name == "" {
-			httpx.WriteJSON(w, 400, map[string]string{"error": "名称不能为空"})
+			httpx.WriteJSON(w, 400, map[string]string{"error_code": "name_required", "error": "名称不能为空"})
 			return store.CreateProviderInput{}, false
 		}
 		return store.CreateProviderInput{Kind: input.Kind, Name: input.Name, AuthType: input.AuthType, AuthHeader: input.AuthHeader, StaticHeaders: input.StaticHeaders, QuotaCodes: input.QuotaCodes, Endpoints: input.Endpoints, Keys: input.Keys}, true
 	}
 	if input.Kind != "" && input.Kind != store.ProviderGeneric {
-		httpx.WriteJSON(w, 400, map[string]string{"error": "供应商类型无效"})
+		httpx.WriteJSON(w, 400, map[string]string{"error_code": "invalid_provider_type", "error": "供应商类型无效"})
 		return store.CreateProviderInput{}, false
 	}
 
 	if input.Name == "" || len(input.Endpoints) == 0 || len(input.Keys) == 0 {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "名称、至少一个协议端点和至少一把密钥不能为空"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "incomplete_provider", "error": "名称、至少一个协议端点和至少一把密钥不能为空"})
 		return store.CreateProviderInput{}, false
 	}
 	if input.AuthType != "bearer" && input.AuthType != "x-api-key" && input.AuthType != "custom" {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "不支持的鉴权方式"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "unsupported_auth", "error": "不支持的鉴权方式"})
 		return store.CreateProviderInput{}, false
 	}
 	if input.AuthType == "custom" && input.AuthHeader == "" {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "自定义鉴权需要请求头名称"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "missing_header", "error": "自定义鉴权需要请求头名称"})
 		return store.CreateProviderInput{}, false
 	}
 	for protocol, endpoint := range input.Endpoints {
 		if !validProtocol(protocol) {
-			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "不支持的协议：" + protocol})
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error_code": "unsupported_protocol", "error": "不支持的协议：" + protocol, "error_params": map[string]string{"name": protocol}})
 			return store.CreateProviderInput{}, false
 		}
 		parsed, err := url.ParseRequestURI(endpoint)
 		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "无效的上游端点：" + endpoint})
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error_code": "invalid_endpoint", "error": "无效的上游端点：" + endpoint, "error_params": map[string]string{"name": endpoint}})
 			return store.CreateProviderInput{}, false
 		}
 	}
 	for _, key := range input.Keys {
 		if key.ID == 0 && strings.TrimSpace(key.Secret) == "" {
-			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "新增的上游密钥不能为空"})
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "missing_upstream_key", "error": "新增的上游密钥不能为空"})
 			return store.CreateProviderInput{}, false
 		}
 	}
@@ -784,26 +781,26 @@ func (h *Handler) decodeModelInput(w http.ResponseWriter, r *http.Request) (stor
 	}
 	input.Name = strings.TrimSpace(input.Name)
 	if input.Name == "" || len(input.Candidates) == 0 {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "虚拟模型名和至少一个候选不能为空"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "incomplete_model", "error": "虚拟模型名和至少一个候选不能为空"})
 		return store.CreateVirtualModelInput{}, false
 	}
 	for _, candidate := range input.Candidates {
 		if candidate.ProviderID <= 0 || strings.TrimSpace(candidate.UpstreamModel) == "" || len(candidate.Protocols) == 0 {
-			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "候选供应商、真实模型名和协议入口不能为空"})
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "incomplete_candidate", "error": "候选供应商、真实模型名和协议入口不能为空"})
 			return store.CreateVirtualModelInput{}, false
 		}
 		provider, err := h.store.ProviderByID(candidate.ProviderID)
 		if err != nil {
-			writeStoreError(w, err, "供应商不存在")
+			writeStoreError(w, err, "provider_not_found", "供应商不存在")
 			return store.CreateVirtualModelInput{}, false
 		}
 		if provider.Kind != store.ProviderCodexOAuth && (candidate.DefaultMaxOutputTokens <= 0 || candidate.MaxOutputTokens < candidate.DefaultMaxOutputTokens) {
-			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "最大输出 Token 配置无效"})
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_output_limit", "error": "最大输出 Token 配置无效"})
 			return store.CreateVirtualModelInput{}, false
 		}
 		for _, entry := range candidate.Protocols {
 			if !validProtocol(entry.Protocol) && !(provider.Kind == store.ProviderAntigravityOAuth && entry.Protocol == protocol.Antigravity) {
-				httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "不支持的协议：" + entry.Protocol})
+				httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error_code": "unsupported_protocol", "error": "不支持的协议：" + entry.Protocol, "error_params": map[string]string{"name": entry.Protocol}})
 				return store.CreateVirtualModelInput{}, false
 			}
 		}
@@ -816,7 +813,7 @@ func positiveQuery(w http.ResponseWriter, r *http.Request, name string, fallback
 	if raw := r.URL.Query().Get(name); raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil || parsed <= 0 || (maximum > 0 && parsed > maximum) {
-			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": name + " 参数无效"})
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error_code": "invalid_parameter", "error": name + " 参数无效", "error_params": map[string]string{"name": name}})
 			return 0, false
 		}
 		value = parsed
@@ -843,7 +840,7 @@ func enabledQuery(w http.ResponseWriter, r *http.Request) (*bool, bool) {
 	}
 	enabled, err := strconv.ParseBool(raw)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "enabled 参数无效"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_enabled", "error": "enabled 参数无效"})
 		return nil, false
 	}
 	return &enabled, true
@@ -856,42 +853,46 @@ func optionalIDQuery(w http.ResponseWriter, r *http.Request, name string) (*int6
 	}
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || id <= 0 {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": name + " 参数无效"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error_code": "invalid_parameter", "error": name + " 参数无效", "error_params": map[string]string{"name": name}})
 		return nil, false
 	}
 	return &id, true
 }
 
-func requestTimeRange(r *http.Request) (time.Time, time.Time, error) {
+func requestTimeRange(w http.ResponseWriter, r *http.Request) (time.Time, time.Time, bool) {
 	fromValue := strings.TrimSpace(r.URL.Query().Get("created_from"))
 	toValue := strings.TrimSpace(r.URL.Query().Get("created_to"))
 	if fromValue == "" && toValue == "" {
 		today := time.Now().UTC()
 		from := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
-		return from, from.AddDate(0, 0, 1), nil
+		return from, from.AddDate(0, 0, 1), true
 	}
 	if fromValue == "" || toValue == "" {
-		return time.Time{}, time.Time{}, errors.New("created_from 和 created_to 必须同时提供")
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "missing_time_bound", "error": "created_from 和 created_to 必须同时提供"})
+		return time.Time{}, time.Time{}, false
 	}
 	from, err := time.Parse(time.RFC3339Nano, fromValue)
 	if err != nil {
-		return time.Time{}, time.Time{}, errors.New("created_from 参数无效")
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_start", "error": "created_from 参数无效"})
+		return time.Time{}, time.Time{}, false
 	}
 	to, err := time.Parse(time.RFC3339Nano, toValue)
 	if err != nil {
-		return time.Time{}, time.Time{}, errors.New("created_to 参数无效")
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "invalid_end", "error": "created_to 参数无效"})
+		return time.Time{}, time.Time{}, false
 	}
 	from = from.UTC()
 	to = to.UTC()
 	if !from.Before(to) {
-		return time.Time{}, time.Time{}, errors.New("created_from 必须早于 created_to")
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error_code": "range_order", "error": "created_from 必须早于 created_to"})
+		return time.Time{}, time.Time{}, false
 	}
-	return from, to, nil
+	return from, to, true
 }
 
-func writeStoreError(w http.ResponseWriter, err error, notFound string) {
+func writeStoreError(w http.ResponseWriter, err error, code, notFound string) {
 	if errors.Is(err, sql.ErrNoRows) {
-		httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error": notFound})
+		httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error_code": code, "error": notFound})
 		return
 	}
 	httpx.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
@@ -905,15 +906,15 @@ func (h *Handler) requireSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie(sessionCookie)
 		if err != nil {
-			httpx.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": "未登录"})
+			httpx.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error_code": "unauthenticated", "error": "未登录"})
 			return
 		}
 		if _, err := h.store.ValidateSession(cookie.Value); err != nil {
 			if !errors.Is(err, sql.ErrNoRows) {
-				httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "无法验证登录会话"})
+				httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error_code": "session_check_failed", "error": "无法验证登录会话"})
 				return
 			}
-			httpx.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": "登录会话已失效"})
+			httpx.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error_code": "session_expired", "error": "登录会话已失效"})
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -924,7 +925,7 @@ func (h *Handler) requireCSRF(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie(csrfCookie)
 		if err != nil || cookie.Value == "" || r.Header.Get("X-CSRF-Token") != cookie.Value {
-			httpx.WriteJSON(w, http.StatusForbidden, map[string]string{"error": "CSRF 校验失败"})
+			httpx.WriteJSON(w, http.StatusForbidden, map[string]string{"error_code": "csrf_failed", "error": "CSRF 校验失败"})
 			return
 		}
 		next.ServeHTTP(w, r)

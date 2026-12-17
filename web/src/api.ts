@@ -1,9 +1,25 @@
-export class APIError extends Error {
-  status: number
+import i18n from './i18n'
 
-  constructor(status: number, message: string) {
-    super(message)
-    this.status = status
+type ErrorPayload = {
+  error?: string
+  error_code?: string
+  error_params?: Record<string, string>
+}
+
+export class APIError extends Error {
+  constructor(
+    readonly status: number,
+    private payload: ErrorPayload,
+  ) {
+    super()
+  }
+
+  override get message() {
+    const { error, error_code, error_params } = this.payload
+    const key = `error_${error_code}`
+    return error_code && i18n.exists(key)
+      ? i18n.t(key, { replace: error_params })
+      : (error ?? '')
   }
 }
 
@@ -43,7 +59,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     const payload = (await response
       .json()
-      .catch(() => ({ error: response.statusText }))) as { error?: string }
+      .catch(() => ({ error: response.statusText }))) as ErrorPayload
     if (
       response.status === 401 &&
       path !== '/api/admin/login' &&
@@ -51,7 +67,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     ) {
       unauthorizedListeners.forEach((listener) => listener())
     }
-    throw new APIError(response.status, payload.error ?? response.statusText)
+    throw new APIError(response.status, {
+      ...payload,
+      error: payload.error ?? response.statusText,
+    })
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>

@@ -14,7 +14,7 @@ func loginProviderID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	w.Header().Set("Cache-Control", "no-store")
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		httpx.WriteJSON(w, 400, map[string]string{"error": "无效的供应商 ID"})
+		httpx.WriteJSON(w, 400, map[string]string{"error_code": "invalid_provider_id", "error": "无效的供应商 ID"})
 		return 0, false
 	}
 	return id, true
@@ -35,7 +35,7 @@ func (h *Handler) startProviderLogin(w http.ResponseWriter, r *http.Request) {
 		OAuthLogin(int64) (oauthlogin.Config, error)
 	})
 	if !ok {
-		httpx.WriteJSON(w, 503, map[string]string{"error": "OAuth 登录不可用"})
+		httpx.WriteJSON(w, 503, map[string]string{"error_code": "oauth_unavailable", "error": "OAuth 登录不可用"})
 		return
 	}
 	config, err := loginProvider.OAuthLogin(providerID)
@@ -44,13 +44,13 @@ func (h *Handler) startProviderLogin(w http.ResponseWriter, r *http.Request) {
 			OAuthRelogin(int64, int64) (oauthlogin.Config, error)
 		})
 		if !ok {
-			httpx.WriteJSON(w, 503, map[string]string{"error": "重新登录不可用"})
+			httpx.WriteJSON(w, 503, map[string]string{"error_code": "relogin_unavailable", "error": "重新登录不可用"})
 			return
 		}
 		config, err = relogin.OAuthRelogin(providerID, input.KeyID)
 	}
 	if err != nil {
-		writeStoreError(w, err, "供应商不存在或登录配置无效")
+		writeStoreError(w, err, "provider_login_invalid", "供应商不存在或登录配置无效")
 		return
 	}
 	cookie, _ := r.Cookie(sessionCookie)
@@ -88,7 +88,7 @@ func (h *Handler) providerLoginStatus(w http.ResponseWriter, r *http.Request) {
 	cookie, _ := r.Cookie(sessionCookie)
 	status, ok := h.logins.Get(cookie.Value, providerID, r.PathValue("login_id"))
 	if !ok {
-		httpx.WriteJSON(w, 404, map[string]string{"error": "登录会话不存在或已清理"})
+		httpx.WriteJSON(w, 404, map[string]string{"error_code": "login_expired", "error": "登录会话不存在或已清理"})
 		return
 	}
 	httpx.WriteJSON(w, 200, status)
@@ -101,7 +101,7 @@ func (h *Handler) cancelProviderLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	cookie, _ := r.Cookie(sessionCookie)
 	if !h.logins.Cancel(cookie.Value, providerID, r.PathValue("login_id")) {
-		httpx.WriteJSON(w, 404, map[string]string{"error": "登录会话不存在"})
+		httpx.WriteJSON(w, 404, map[string]string{"error_code": "login_not_found", "error": "登录会话不存在"})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

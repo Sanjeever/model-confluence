@@ -17,7 +17,10 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, value any) bool {
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(value); err != nil {
-		WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		WriteJSON(w, http.StatusBadRequest, map[string]any{
+			"error": err.Error(), "error_code": "invalid_json",
+			"error_params": map[string]string{"detail": err.Error()},
+		})
 		return false
 	}
 	return true

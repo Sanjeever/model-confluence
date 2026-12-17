@@ -17,12 +17,12 @@ func (h *Handler) replay(w http.ResponseWriter, r *http.Request) {
 		ReplayRequest(context.Context, string, gateway.ReplayInput) (gateway.ReplayResult, error)
 	})
 	if !ok {
-		httpx.WriteJSON(w, 503, map[string]string{"error": "调试重放不可用"})
+		httpx.WriteJSON(w, 503, map[string]string{"error_code": "replay_unavailable", "error": "调试重放不可用"})
 		return
 	}
 	result, err := tester.ReplayRequest(r.Context(), r.PathValue("id"), input)
 	if err != nil {
-		writeStoreError(w, err, "请求不存在或无法重放")
+		writeStoreError(w, err, "replay_failed", "请求不存在或无法重放")
 		return
 	}
 	httpx.WriteJSON(w, 200, result)
