@@ -9,7 +9,7 @@ import {
   EyeOff,
 } from 'lucide-react'
 import type { RequestDetail, AttemptDetail, StreamSummary } from '../api'
-import { formatCount, formatDuration } from '../format'
+import { formatCount, formatDuration, formatTPS, requestTPS } from '../format'
 import {
   Sheet,
   SheetContent,
@@ -69,6 +69,7 @@ export default function RequestDrawer({
   const attempt = detail?.attempts.find(
     (item) => `attempt:${item.id}` === selected,
   )
+  const tps = detail ? requestTPS(detail) : null
   return (
     <Sheet
       open={open}
@@ -131,6 +132,17 @@ export default function RequestDrawer({
                     {formatDuration(detail.total_ms)}
                   </span>
                 </span>
+                {tps != null && (
+                  <span
+                    className="text-xs text-muted-foreground"
+                    title={t('tpsHint')}
+                  >
+                    {t('tps')}{' '}
+                    <span className="ml-1 tabular-nums text-foreground">
+                      {formatTPS(tps)}
+                    </span>
+                  </span>
+                )}
               </div>
               {detail.error_message && (
                 <div

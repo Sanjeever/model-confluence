@@ -395,6 +395,7 @@
   "ttftP95": "TTFT P95",
   "tpsP50": "TPS P50",
   "tpsP95": "TPS P95",
+  "tps": "TPS",
   "ttftHint": "From request receipt to the first semantic content written to the client",
   "tpsHint": "Output tokens divided by the time after first content",
   "ttftTpsSamples": "Samples (TTFT / TPS)",
