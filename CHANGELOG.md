@@ -6,6 +6,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Added
+
+- Performance shows TTFT and output tokens per second (TPS) by virtual model, and request details show TPS for completed streaming requests.
+
 ## [1.11.0] - 2026-12-17
 
 [Release notes](docs/releases/1.11.0.md)

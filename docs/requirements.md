@@ -156,7 +156,7 @@ Keep original usage when available and normalize uncached input, cache reads, ca
 
 ### 11.4 Latency
 
-Measure total time from full receipt to the last successful client write or detected disconnect. First content ends at the first semantic text or tool delta sent to the client. Exclude headers, metadata and heartbeats. Attempt timings should separate connection, first response byte, first content and completion.
+Measure total time from full receipt to the last successful client write or detected disconnect. First content ends at the first semantic text or tool delta sent to the client. Exclude headers, metadata and heartbeats. Attempt timings should separate connection, first response byte, first content and completion. Throughput (TPS) is output tokens divided by the time after first content, measured only for completed streaming requests with reported positive output tokens and total time later than first content. Performance groups TTFT and TPS by virtual model, takes percentiles of per-request values and shows sample counts.
 
 ### 11.5 Retention
 
@@ -178,13 +178,13 @@ Initialize the administrator from a flag or environment variable on an empty dat
 
 Provide Performance, Live routing, Requests, Usage, Upstream health, Providers, Model routes and Access keys. The account menu manages language, appearance, password and sign-out.
 
-Performance counts requests by creation time, calculates success over finished requests and uses successful samples with measured latency for percentiles. Usage groups reported tokens for successful requests by UTC date and final route. Local date filters can span UTC dates. See [analytics tests](../internal/store/analytics_test.go).
+Performance counts requests by creation time, calculates success over finished requests and uses successful samples with measured latency for percentiles. Rows grouped by virtual model show success rate and TTFT and TPS percentiles. Usage groups reported tokens for successful requests by UTC date and final route. Local date filters can span UTC dates. See [analytics tests](../internal/store/analytics_test.go).
 
 Live routing tracks requests in memory after logging starts, shows the actual upstream after an attempt is recorded and follows failover. Streaming means a semantic text or tool delta was written successfully. Non-streaming requests may receive or aggregate upstream data. Session-protected endpoints return metadata only. Persisted completions appear in the recent list until expiry or deletion. Restart clears this view. See [gateway tests](../internal/gateway/live_routing_test.go) and [API tests](../internal/app/live_routing_test.go).
 
 ### 12.3 Requests
 
-Sort newest first. Keep server pagination and date, ID, key, status, provider, virtual or real model and protocol filters in the URL and query key. Match upstream attributes on one attempt, including failed attempts. Match names exactly. Load metadata first and open details in a wide drawer preserving the list state. Use the timeline to select each payload, compare JSON, inspect SSE, view usage and timings, reveal masked headers and copy or download data. Search within a payload only. Replay edits use current configuration and the original key identity with linked records. See [operations](operations.md#console-and-client-requests).
+Sort newest first. Keep server pagination and date, ID, key, status, provider, virtual or real model and protocol filters in the URL and query key. Match upstream attributes on one attempt, including failed attempts. Match names exactly. Load metadata first and open details in a wide drawer preserving the list state. Use the timeline to select each payload, compare JSON, inspect SSE, view usage and timings, reveal masked headers and copy or download data. Completed streaming requests show their single-request TPS. Search within a payload only. Replay edits use current configuration and the original key identity with linked records. See [operations](operations.md#console-and-client-requests).
 
 ### 12.4 Configuration
 
