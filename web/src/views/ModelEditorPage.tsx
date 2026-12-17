@@ -213,7 +213,9 @@ function ModelEditor({
               {...form.register('name', { required: '请输入虚拟模型名' })}
               aria-invalid={!!form.formState.errors.name}
             />
-            <p className="field-error">{form.formState.errors.name?.message}</p>
+            <p className="field__error">
+              {form.formState.errors.name?.message}
+            </p>
           </div>
           <div className="grid overflow-hidden rounded-lg border bg-surface lg:grid-cols-[260px_minmax(0,1fr)]">
             <aside className="border-b bg-muted/20 p-3 lg:border-r lg:border-b-0">
@@ -394,12 +396,12 @@ function CandidateEditor({
             </NativeSelect>
           )}
         />
-        <p className="field-error">{errors?.provider_id?.message}</p>
+        <p className="field__error">{errors?.provider_id?.message}</p>
       </div>
       <div className="field">
         <Label htmlFor={`candidate-model-${index}`}>真实模型名</Label>
         <UpstreamModelField form={form} index={index} provider={provider} />
-        <p className="field-error">{errors?.upstream_model?.message}</p>
+        <p className="field__error">{errors?.upstream_model?.message}</p>
       </div>
       <div className="field">
         <Label>协议入口及后备顺序</Label>
@@ -418,7 +420,7 @@ function CandidateEditor({
             />
           )}
         />
-        <p className="field-error">{errors?.protocols?.message}</p>
+        <p className="field__error">{errors?.protocols?.message}</p>
       </div>
       {!codex && (
         <details
@@ -452,7 +454,7 @@ function CandidateEditor({
                 )}
                 aria-invalid={!!errors?.default_max_output_tokens}
               />
-              <p className="field-error">
+              <p className="field__error">
                 {errors?.default_max_output_tokens?.message}
               </p>
             </div>
@@ -478,7 +480,7 @@ function CandidateEditor({
                 })}
                 aria-invalid={!!errors?.max_output_tokens}
               />
-              <p className="field-error">
+              <p className="field__error">
                 {errors?.max_output_tokens?.message}
               </p>
             </div>

@@ -46,7 +46,7 @@ export default function LoginPage({
               aria-invalid={!!form.formState.errors.password}
               className="h-9"
             />
-            <p className="field-error">
+            <p className="field__error">
               {form.formState.errors.password?.message}
             </p>
           </div>

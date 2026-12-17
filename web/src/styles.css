@@ -74,7 +74,7 @@
   --font-sans: 'Geist Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-heading:
     'Geist Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -167,7 +167,7 @@
   .field {
     @apply space-y-2;
   }
-  .field-error {
+  .field__error {
     @apply mt-1 text-xs text-destructive;
   }
   .text-link {
@@ -181,64 +181,64 @@
   }
 }
 
-.mc-json-tree {
+.json-tree {
   color: var(--foreground);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.mc-json-child {
+.json-tree__child {
   padding-left: 18px;
 }
-.mc-json-tree > .mc-json-child {
+.json-tree > .json-tree__child {
   padding-left: 0;
 }
-.mc-json-children {
+.json-tree__children {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.mc-json-label {
+.json-tree__label {
   margin-right: 5px;
   color: var(--muted-foreground);
   font-weight: 500;
 }
-.mc-json-clickable,
-.mc-json-expander,
-.mc-json-placeholder {
+.json-tree__clickable,
+.json-tree__expander,
+.json-tree__placeholder {
   cursor: pointer;
 }
-.mc-json-expander {
+.json-tree__expander {
   display: inline-block;
   width: 16px;
   color: var(--muted-foreground);
   user-select: none;
 }
-.mc-json-expanded::after {
+.json-tree__expander--expanded::after {
   content: '\25BE';
 }
-.mc-json-collapsed::after {
+.json-tree__expander--collapsed::after {
   content: '\25B8';
 }
-.mc-json-placeholder::after {
+.json-tree__placeholder::after {
   content: '…';
   color: var(--muted-foreground);
 }
-.mc-json-punctuation {
+.json-tree__punctuation {
   color: var(--muted-foreground);
 }
-.mc-json-string {
+.json-tree__string {
   color: var(--success);
 }
-.mc-json-number {
+.json-tree__number {
   color: var(--brand);
 }
-.mc-json-boolean {
+.json-tree__boolean {
   color: var(--info);
 }
-.mc-json-null {
+.json-tree__null {
   color: var(--muted-foreground);
 }
-.mc-json-value {
+.json-tree__value {
   color: var(--foreground);
 }
 

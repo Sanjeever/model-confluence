@@ -267,7 +267,7 @@ export default function ConsoleLayout({
                 })}
                 aria-invalid={!!form.formState.errors.current_password}
               />
-              <p className="field-error">
+              <p className="field__error">
                 {form.formState.errors.current_password?.message}
               </p>
             </div>
@@ -283,7 +283,7 @@ export default function ConsoleLayout({
                 })}
                 aria-invalid={!!form.formState.errors.new_password}
               />
-              <p className="field-error">
+              <p className="field__error">
                 {form.formState.errors.new_password?.message}
               </p>
             </div>
@@ -300,7 +300,7 @@ export default function ConsoleLayout({
                 })}
                 aria-invalid={!!form.formState.errors.confirm_password}
               />
-              <p className="field-error">
+              <p className="field__error">
                 {form.formState.errors.confirm_password?.message}
               </p>
             </div>

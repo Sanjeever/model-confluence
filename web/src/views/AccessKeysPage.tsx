@@ -281,7 +281,7 @@ export default function AccessKeysPage() {
                 {...form.register('name', { required: '请输入名称' })}
                 aria-invalid={!!form.formState.errors.name}
               />
-              <p className="field-error">
+              <p className="field__error">
                 {form.formState.errors.name?.message}
               </p>
             </div>

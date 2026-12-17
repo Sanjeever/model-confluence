@@ -225,7 +225,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                   {...form.register('name', { required: '请输入供应商名称' })}
                   aria-invalid={!!form.formState.errors.name}
                 />
-                <p className="field-error">
+                <p className="field__error">
                   {form.formState.errors.name?.message}
                 </p>
               </div>
@@ -259,7 +259,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                         })}
                         aria-invalid={!!form.formState.errors.auth_header}
                       />
-                      <p className="field-error">
+                      <p className="field__error">
                         {form.formState.errors.auth_header?.message}
                       </p>
                     </div>
@@ -373,7 +373,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                             label="复制上游密钥"
                           />
                         </div>
-                        <p className="field-error">
+                        <p className="field__error">
                           {form.formState.errors.keys?.[index]?.secret?.message}
                         </p>
                       </div>
@@ -456,7 +456,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                         })}
                         aria-invalid={!!form.formState.errors.static_headers}
                       />
-                      <p className="field-error">
+                      <p className="field__error">
                         {form.formState.errors.static_headers?.message}
                       </p>
                     </div>
