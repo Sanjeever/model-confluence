@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
@@ -10,6 +11,8 @@ type Observation = {
   headers: Record<string, string[]>
 }
 export default function UpstreamLimits({ keyID }: { keyID: number }) {
+  const { t } = useTranslation()
+
   const limits = useQuery({
     queryKey: ['upstream-limits', keyID],
     queryFn: () =>
@@ -18,10 +21,10 @@ export default function UpstreamLimits({ keyID }: { keyID: number }) {
   })
   return (
     <div className="space-y-3 border-t pt-3">
-      <h3 className="text-xs font-medium">上游额度与限流信号</h3>
+      <h3 className="text-xs font-medium">{t('upstreamLimitsAndQuotas')}</h3>
       <ErrorNotice error={limits.error} />
       {limits.isPending ? (
-        <p className="text-xs text-muted-foreground">读取中…</p>
+        <p className="text-xs text-muted-foreground">{t('reading')}</p>
       ) : limits.data?.length ? (
         limits.data.map((o) => (
           <div key={o.model} className="space-y-2 text-xs">
@@ -31,7 +34,7 @@ export default function UpstreamLimits({ keyID }: { keyID: number }) {
                 {displayDate(o.observed_at)}
               </span>
               <Link className="text-link" to={`/requests/${o.request_id}`}>
-                来源请求
+                {t('sourceRequest')}
               </Link>
             </div>
             <dl className="grid gap-1">
@@ -46,7 +49,7 @@ export default function UpstreamLimits({ keyID }: { keyID: number }) {
         ))
       ) : (
         <p className="text-xs text-muted-foreground">
-          未知，上游尚未返回额度或限流信息。
+          {t('unknownTheUpstreamHasNotReported')}
         </p>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import {
   Controller,
@@ -93,6 +94,8 @@ function ModelEditor({
   model?: VirtualModel
   providers: ProviderOption[]
 }) {
+  const { t } = useTranslation()
+
   const location = useLocation()
   const navigate = useNavigate()
   const client = useQueryClient()
@@ -174,20 +177,21 @@ function ModelEditor({
       {guard.dialog}
       <div className="sticky -top-6 z-20 -mx-1 bg-background px-1 pt-1 pb-2">
         <PageHeader
-          title={model ? model.name : '新增虚拟模型'}
+          title={model ? model.name : t('addVirtualModel')}
           back={
             <Button variant="ghost" size="icon-sm" asChild>
-              <Link to={returnTo} aria-label="返回模型路由">
+              <Link to={returnTo} aria-label={t('backToModelRoutes')}>
                 <ArrowLeft />
               </Link>
             </Button>
           }
         >
           <Button variant="outline" asChild>
-            <Link to={returnTo}>取消</Link>
+            <Link to={returnTo}>{t('cancel')}</Link>
           </Button>
           <Button type="submit" form="model-editor" disabled={save.isPending}>
-            {save.isPending && <Loader2 className="animate-spin" />}保存路由
+            {save.isPending && <Loader2 className="animate-spin" />}
+            {t('saveRoute')}
           </Button>
         </PageHeader>
       </div>
@@ -206,21 +210,24 @@ function ModelEditor({
       >
         <fieldset disabled={save.isPending}>
           <div className="field mb-6 max-w-md">
-            <Label htmlFor="virtual-model-name">虚拟模型名</Label>
+            <Label htmlFor="virtual-model-name">{t('virtualModelName')}</Label>
             <Input
               id="virtual-model-name"
               className="font-mono"
-              {...form.register('name', { required: '请输入虚拟模型名' })}
+              {...form.register('name', {
+                required: 'enterAVirtualModelName',
+              })}
               aria-invalid={!!form.formState.errors.name}
             />
             <p className="field__error">
-              {form.formState.errors.name?.message}
+              {form.formState.errors.name?.message &&
+                t(form.formState.errors.name?.message)}
             </p>
           </div>
           <div className="grid overflow-hidden rounded-lg border bg-surface lg:grid-cols-[260px_minmax(0,1fr)]">
             <aside className="border-b bg-muted/20 p-3 lg:border-r lg:border-b-0">
               <h2 className="px-2 py-2 text-xs font-medium text-muted-foreground">
-                候选顺序
+                {t('candidateOrder')}
               </h2>
               <div className="space-y-1">
                 {candidates.fields.map((field, index) => (
@@ -245,14 +252,15 @@ function ModelEditor({
                           {providers.find(
                             (provider) =>
                               provider.id === watched[index]?.provider_id,
-                          )?.name ?? '选择供应商'}
+                          )?.name ?? t('selectProvider')}
                         </span>
                         <code className="mt-1 block truncate text-[11px] text-muted-foreground">
-                          {watched[index]?.upstream_model || '真实模型名'}
+                          {watched[index]?.upstream_model ||
+                            t('upstreamModelName')}
                         </code>
                         {form.formState.errors.candidates?.[index] && (
                           <span className="mt-1 block text-xs text-destructive">
-                            配置未完成
+                            {t('incompleteConfiguration')}
                           </span>
                         )}
                       </span>
@@ -261,7 +269,9 @@ function ModelEditor({
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        aria-label={`上移候选 ${index + 1}`}
+                        aria-label={t('moveCandidatePositionUp', {
+                          position: index + 1,
+                        })}
                         disabled={index === 0}
                         onClick={() => move(index, -1)}
                       >
@@ -270,7 +280,9 @@ function ModelEditor({
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        aria-label={`下移候选 ${index + 1}`}
+                        aria-label={t('moveCandidatePositionDown', {
+                          position: index + 1,
+                        })}
                         disabled={index === candidates.fields.length - 1}
                         onClick={() => move(index, 1)}
                       >
@@ -280,7 +292,9 @@ function ModelEditor({
                         variant="ghost"
                         size="icon-xs"
                         className="text-muted-foreground hover:text-destructive"
-                        aria-label={`移除候选 ${index + 1}`}
+                        aria-label={t('removeCandidatePosition', {
+                          position: index + 1,
+                        })}
                         disabled={candidates.fields.length === 1}
                         onClick={() => {
                           candidates.remove(index)
@@ -304,14 +318,14 @@ function ModelEditor({
                 }}
               >
                 <Plus />
-                添加后备候选
+                {t('addFallbackCandidate')}
               </Button>
             </aside>
             <div className="min-w-0 p-5 sm:p-6">
               {candidates.fields.map((field, index) => (
                 <section key={field.formKey} hidden={active !== index}>
                   <h2 className="mb-5 text-sm font-semibold">
-                    候选 {index + 1}
+                    {t('candidate')} {index + 1}
                   </h2>
                   <CandidateEditor
                     form={form}
@@ -337,6 +351,8 @@ function CandidateEditor({
   index: number
   providers: ProviderOption[]
 }) {
+  const { t } = useTranslation()
+
   const candidate = useWatch({
     control: form.control,
     name: `candidates.${index}`,
@@ -347,11 +363,11 @@ function CandidateEditor({
   return (
     <div className="space-y-5">
       <div className="field">
-        <Label htmlFor={`candidate-provider-${index}`}>供应商</Label>
+        <Label htmlFor={`candidate-provider-${index}`}>{t('providers')}</Label>
         <Controller
           control={form.control}
           name={`candidates.${index}.provider_id`}
-          rules={{ required: '请选择供应商' }}
+          rules={{ required: 'selectAProvider' }}
           render={({ field }) => (
             <NativeSelect
               id={`candidate-provider-${index}`}
@@ -385,32 +401,39 @@ function CandidateEditor({
               }}
             >
               <NativeSelectOption value="" disabled>
-                选择供应商
+                {t('selectProvider')}
               </NativeSelectOption>
               {providers.map((item) => (
                 <NativeSelectOption key={item.id} value={item.id}>
                   {item.name}
-                  {item.enabled ? '' : '（已停用）'}
+                  {item.enabled ? '' : t('disabledLabel')}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
           )}
         />
-        <p className="field__error">{errors?.provider_id?.message}</p>
+        <p className="field__error">
+          {errors?.provider_id?.message && t(errors?.provider_id?.message)}
+        </p>
       </div>
       <div className="field">
-        <Label htmlFor={`candidate-model-${index}`}>真实模型名</Label>
+        <Label htmlFor={`candidate-model-${index}`}>
+          {t('upstreamModelName')}
+        </Label>
         <UpstreamModelField form={form} index={index} provider={provider} />
-        <p className="field__error">{errors?.upstream_model?.message}</p>
+        <p className="field__error">
+          {errors?.upstream_model?.message &&
+            t(errors?.upstream_model?.message)}
+        </p>
       </div>
       <div className="field">
-        <Label>协议入口及后备顺序</Label>
+        <Label>{t('protocolEndpointsAndFallbackOrder')}</Label>
         <Controller
           control={form.control}
           name={`candidates.${index}.protocols`}
           rules={{
             validate: (value) =>
-              value.length > 0 || '请选择至少一个供应商已配置的协议',
+              value.length > 0 || 'selectAtLeastOneConfiguredProtocol',
           }}
           render={({ field }) => (
             <ProtocolOrder
@@ -420,7 +443,9 @@ function CandidateEditor({
             />
           )}
         />
-        <p className="field__error">{errors?.protocols?.message}</p>
+        <p className="field__error">
+          {errors?.protocols?.message && t(errors?.protocols?.message)}
+        </p>
       </div>
       {!codex && (
         <details
@@ -430,15 +455,15 @@ function CandidateEditor({
           className="border-t pt-5"
         >
           <summary className="w-fit cursor-pointer text-sm font-medium">
-            高级设置
+            {t('advancedSettings')}
           </summary>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div className="field">
               <Label
                 htmlFor={`candidate-default-${index}`}
-                title="客户端未指定输出 Token 数时使用"
+                title={t('usedWhenTheClientOmitsThe')}
               >
-                默认最大输出 Token
+                {t('defaultMaxOutputTokens')}
               </Label>
               <Input
                 id={`candidate-default-${index}`}
@@ -448,22 +473,23 @@ function CandidateEditor({
                   `candidates.${index}.default_max_output_tokens`,
                   {
                     valueAsNumber: true,
-                    required: '请输入默认最大输出 Token',
-                    min: { value: 1, message: '至少为 1' },
+                    required: 'enterADefaultOutputLimit',
+                    min: { value: 1, message: 'mustBeAtLeast1' },
                   },
                 )}
                 aria-invalid={!!errors?.default_max_output_tokens}
               />
               <p className="field__error">
-                {errors?.default_max_output_tokens?.message}
+                {errors?.default_max_output_tokens?.message &&
+                  t(errors?.default_max_output_tokens?.message)}
               </p>
             </div>
             <div className="field">
               <Label
                 htmlFor={`candidate-max-${index}`}
-                title="该候选允许的最大输出 Token 数"
+                title={t('maximumOutputTokensForThisCandidate')}
               >
-                输出 Token 上限
+                {t('outputTokenCap')}
               </Label>
               <Input
                 id={`candidate-max-${index}`}
@@ -471,17 +497,18 @@ function CandidateEditor({
                 min={1}
                 {...form.register(`candidates.${index}.max_output_tokens`, {
                   valueAsNumber: true,
-                  required: '请输入输出 Token 上限',
+                  required: 'enterTheOutputTokenCap',
                   validate: (value) =>
                     value >=
                       form.getValues(
                         `candidates.${index}.default_max_output_tokens`,
-                      ) || '输出上限不能小于默认最大输出',
+                      ) || 'theCapMustBeAtLeast',
                 })}
                 aria-invalid={!!errors?.max_output_tokens}
               />
               <p className="field__error">
-                {errors?.max_output_tokens?.message}
+                {errors?.max_output_tokens?.message &&
+                  t(errors?.max_output_tokens?.message)}
               </p>
             </div>
           </div>
@@ -500,6 +527,8 @@ function UpstreamModelField({
   index: number
   provider?: ProviderOption
 }) {
+  const { t } = useTranslation()
+
   const models = useQuery({
     queryKey: ['provider-models', provider?.id],
     queryFn: () =>
@@ -520,7 +549,7 @@ function UpstreamModelField({
               : `model-options-${index}`
           }
           {...form.register(`candidates.${index}.upstream_model`, {
-            required: '请输入真实模型名',
+            required: 'enterAnUpstreamModelName',
           })}
           aria-invalid={
             !!form.formState.errors.candidates?.[index]?.upstream_model
@@ -533,7 +562,7 @@ function UpstreamModelField({
             onClick={() => models.refetch()}
           >
             <RefreshCw className={models.isFetching ? 'animate-spin' : ''} />
-            拉取模型
+            {t('fetchModels')}
           </Button>
         )}
       </div>
@@ -558,6 +587,8 @@ function ProtocolOrder({
   onChange: (value: Protocol[]) => void
   available: Protocol[]
 }) {
+  const { t } = useTranslation()
+
   const remaining = available.filter((protocol) => !value.includes(protocol))
   function move(index: number, offset: number) {
     const next = [...value]
@@ -572,7 +603,7 @@ function ProtocolOrder({
             {index + 1}
           </span>
           <NativeSelect
-            aria-label={`协议入口 ${index + 1}`}
+            aria-label={t('protocolEndpointPosition', { position: index + 1 })}
             className="min-w-0 flex-1"
             value={protocol}
             onChange={(event) =>
@@ -594,7 +625,7 @@ function ProtocolOrder({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`上移协议 ${index + 1}`}
+            aria-label={t('moveProtocolPositionUp', { position: index + 1 })}
             disabled={!index}
             onClick={() => move(index, -1)}
           >
@@ -603,7 +634,7 @@ function ProtocolOrder({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`下移协议 ${index + 1}`}
+            aria-label={t('moveProtocolPositionDown', { position: index + 1 })}
             disabled={index === value.length - 1}
             onClick={() => move(index, 1)}
           >
@@ -612,7 +643,7 @@ function ProtocolOrder({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`移除协议 ${index + 1}`}
+            aria-label={t('removeProtocolPosition', { position: index + 1 })}
             className="text-muted-foreground hover:text-destructive"
             onClick={() =>
               onChange(value.filter((_, position) => position !== index))
@@ -624,7 +655,9 @@ function ProtocolOrder({
       ))}
       {!available.length && (
         <p className="text-xs text-muted-foreground">
-          {value.length ? '协议不可用' : '所选供应商尚未配置协议端点'}
+          {value.length
+            ? t('protocolUnavailable')
+            : t('thisProviderHasNoProtocolEndpoints')}
         </p>
       )}
       {!!remaining.length && (
@@ -634,7 +667,7 @@ function ProtocolOrder({
           onClick={() => onChange([...value, remaining[0]])}
         >
           <Plus />
-          添加协议入口
+          {t('addProtocolEndpoint')}
         </Button>
       )}
     </div>

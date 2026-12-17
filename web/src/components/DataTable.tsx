@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import {
   flexRender,
@@ -25,7 +27,7 @@ export default function DataTable<T>({
   columns,
   loading,
   fetching,
-  empty = '暂无数据',
+  empty = i18n.t('noData'),
   pagination,
   onPaginationChange,
   total,
@@ -45,6 +47,8 @@ export default function DataTable<T>({
   expanded?: (row: T) => ReactNode
   minWidth?: number
 }) {
+  const { t } = useTranslation()
+
   const [expandedID, setExpandedID] = useState<string | null>(null)
   const [localPage, setLocalPage] = useState<PaginationState>({
     pageIndex: 0,
@@ -87,14 +91,16 @@ export default function DataTable<T>({
           className="absolute right-2 top-3 z-10 text-muted-foreground"
         >
           <Loader2 className="size-3 animate-spin" />
-          <span className="sr-only">正在刷新</span>
+          <span className="sr-only">{t('refreshing')}</span>
         </span>
       )}
       <Table style={{ minWidth }}>
         <TableHeader>
           {table.getHeaderGroups().map((group) => (
             <TableRow key={group.id}>
-              {expanded && <TableHead className="w-10" aria-label="展开详情" />}
+              {expanded && (
+                <TableHead className="w-10" aria-label={t('showDetails')} />
+              )}
               {group.headers.map((header) => (
                 <TableHead
                   key={header.id}
@@ -125,7 +131,7 @@ export default function DataTable<T>({
                 className="h-40 text-center text-muted-foreground"
               >
                 <Loader2 className="mx-auto size-4 animate-spin" />
-                <span className="sr-only">正在加载</span>
+                <span className="sr-only">{t('loading')}</span>
               </TableCell>
             </TableRow>
           ) : table.getRowModel().rows.length ? (
@@ -138,7 +144,9 @@ export default function DataTable<T>({
                         size="icon-sm"
                         variant="ghost"
                         aria-label={
-                          expandedID === row.id ? '收起详情' : '展开详情'
+                          expandedID === row.id
+                            ? t('hideDetails')
+                            : t('showDetails')
                         }
                         aria-expanded={expandedID === row.id}
                         onClick={() =>
@@ -195,10 +203,12 @@ export default function DataTable<T>({
       </Table>
       {paginate && (
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2.5 text-xs text-muted-foreground">
-          <span>共 {count.toLocaleString()} 条</span>
+          <span>
+            {t('total', { amount: count.toLocaleString(i18n.language) })}
+          </span>
           <div className="flex items-center gap-3">
             <NativeSelect
-              aria-label="每页条数"
+              aria-label={t('rowsPerPage')}
               value={paged.pageSize}
               className="h-7 text-xs"
               onChange={(event) =>
@@ -207,7 +217,7 @@ export default function DataTable<T>({
             >
               {[10, 20, 50].map((size) => (
                 <NativeSelectOption key={size} value={size}>
-                  {size} 条 / 页
+                  {t('perPage', { size })}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
@@ -218,7 +228,7 @@ export default function DataTable<T>({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="上一页"
+                aria-label={t('previousPage')}
                 disabled={!paged.pageIndex || loading}
                 onClick={() =>
                   setPage({ ...paged, pageIndex: paged.pageIndex - 1 })
@@ -229,7 +239,7 @@ export default function DataTable<T>({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="下一页"
+                aria-label={t('nextPage')}
                 disabled={paged.pageIndex + 1 >= pageCount || loading}
                 onClick={() =>
                   setPage({ ...paged, pageIndex: paged.pageIndex + 1 })

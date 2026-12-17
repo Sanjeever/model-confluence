@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import {
   keepPreviousData,
@@ -43,11 +44,15 @@ import {
 import { useCatalogFilters } from '@/hooks/use-catalog-filters'
 
 export default function ModelsPage() {
+  const { t } = useTranslation()
+
   const filters = useCatalogFilters()
   const location = useLocation()
   const client = useQueryClient()
   const [testing, setTesting] = useState<VirtualModel | null>(null)
-  const [prompt, setPrompt] = useState('请简短回复：模型连接正常')
+  const [prompt, setPrompt] = useState(
+    t('replyBrieflyWithModelConnectionSuccessful'),
+  )
   const providers = useQuery({
     queryKey: ['provider-options'],
     queryFn: () => api<ProviderOption[]>('/api/admin/provider-options'),
@@ -104,7 +109,7 @@ export default function ModelsPage() {
   const columns: ColumnDef<VirtualModel>[] = [
     {
       accessorKey: 'name',
-      header: '虚拟模型',
+      header: t('virtualModel'),
       cell: ({ row }) => (
         <Link
           className="text-link font-mono text-xs font-medium"
@@ -116,26 +121,26 @@ export default function ModelsPage() {
     },
     {
       accessorKey: 'candidates',
-      header: '候选',
+      header: t('candidate'),
       size: 130,
       cell: ({ row }) => (
         <span className="text-xs text-muted-foreground">
-          {row.original.candidates.length} 条有序路由
+          {t('orderedRoutes', { amount: row.original.candidates.length })}
         </span>
       ),
     },
     {
       id: 'preferred',
-      header: '首选供应商',
+      header: t('primaryProvider'),
       cell: ({ row }) => row.original.candidates[0]?.provider_name ?? '—',
     },
     {
       accessorKey: 'enabled',
-      header: '启用',
+      header: t('enable'),
       size: 80,
       cell: ({ row }) => (
         <Switch
-          aria-label={`启用 ${row.original.name}`}
+          aria-label={t('enableName', { name: row.original.name })}
           checked={row.original.enabled}
           disabled={
             toggle.isPending && toggle.variables?.id === row.original.id
@@ -155,8 +160,8 @@ export default function ModelsPage() {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`测试 ${row.original.name}`}
-            title={row.original.enabled ? '测试模型' : '启用后可测试'}
+            aria-label={t('testName', { name: row.original.name })}
+            title={row.original.enabled ? t('testModel') : t('enableToTest')}
             disabled={!row.original.enabled}
             onClick={() => {
               test.reset()
@@ -168,14 +173,14 @@ export default function ModelsPage() {
           <Button variant="ghost" size="icon-sm" asChild>
             <Link
               to={editor(row.original.id)}
-              aria-label={`编辑 ${row.original.name}`}
+              aria-label={t('editName', { name: row.original.name })}
             >
               <Pencil />
             </Link>
           </Button>
           <ConfirmButton
-            title="删除模型路由？"
-            description="已有历史请求时将转为归档。"
+            title={t('deleteModelRoute')}
+            description={t('routesWithRequestHistoryWillBe')}
             pending={remove.isPending}
             onConfirm={() => remove.mutate(row.original.id)}
           >
@@ -183,7 +188,7 @@ export default function ModelsPage() {
               variant="ghost"
               size="icon-sm"
               className="text-muted-foreground hover:text-destructive"
-              aria-label={`删除 ${row.original.name}`}
+              aria-label={t('deleteName', { name: row.original.name })}
             >
               <Trash2 />
             </Button>
@@ -194,18 +199,18 @@ export default function ModelsPage() {
   ]
   return (
     <>
-      <PageHeader title="模型路由">
+      <PageHeader title={t('modelRoutes')}>
         {providers.data?.length ? (
           <Button asChild>
             <Link to={`/models/new${location.search}`}>
               <Plus />
-              新增虚拟模型
+              {t('addVirtualModel')}
             </Link>
           </Button>
         ) : (
-          <Button disabled title="请先创建供应商">
+          <Button disabled title={t('createAProviderFirst')}>
             <Plus />
-            新增虚拟模型
+            {t('addVirtualModel')}
           </Button>
         )}
       </PageHeader>
@@ -213,15 +218,15 @@ export default function ModelsPage() {
         <SearchField
           key={filters.name}
           value={filters.name}
-          placeholder="搜索虚拟模型"
+          placeholder={t('searchVirtualModels')}
           onChange={(name) => filters.update({ name })}
         />
         <FilterSelect
           value={filters.enabled}
-          placeholder="状态"
+          placeholder={t('status')}
           options={[
-            { value: 'true', label: '已启用' },
-            { value: 'false', label: '已停用' },
+            { value: 'true', label: t('enabled') },
+            { value: 'false', label: t('disabled') },
           ]}
           onChange={(enabled) => filters.update({ enabled })}
         />
@@ -240,8 +245,8 @@ export default function ModelsPage() {
         onPaginationChange={filters.onPaginationChange}
         empty={
           filters.name || filters.enabled
-            ? '没有匹配的模型路由'
-            : '暂无模型路由'
+            ? t('noMatchingModelRoutes')
+            : t('noModelRoutes')
         }
         minWidth={760}
         expanded={(model) => (
@@ -284,13 +289,13 @@ export default function ModelsPage() {
       >
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>测试模型</DialogTitle>
+            <DialogTitle>{t('testModel')}</DialogTitle>
             <DialogDescription className="font-mono text-xs">
               {testing?.name}
             </DialogDescription>
           </DialogHeader>
           <div className="field">
-            <Label htmlFor="model-test-prompt">测试内容</Label>
+            <Label htmlFor="model-test-prompt">{t('testPrompt')}</Label>
             <Textarea
               id="model-test-prompt"
               value={prompt}
@@ -307,7 +312,7 @@ export default function ModelsPage() {
           {test.data && (
             <section>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>模型响应</span>
+                <span>{t('modelResponse')}</span>
                 <Link
                   className="text-link font-mono"
                   to={`/requests/${test.data.request_id}`}
@@ -324,7 +329,7 @@ export default function ModelsPage() {
               onClick={() => setTesting(null)}
               disabled={test.isPending}
             >
-              关闭
+              {t('close')}
             </Button>
             <Button
               disabled={!prompt.trim() || test.isPending}
@@ -333,7 +338,8 @@ export default function ModelsPage() {
                 test.mutate({ id: testing.id, prompt: prompt.trim() })
               }
             >
-              {test.isPending && <Loader2 className="animate-spin" />}发送测试
+              {test.isPending && <Loader2 className="animate-spin" />}
+              {t('sendTest')}
             </Button>
           </DialogFooter>
         </DialogContent>

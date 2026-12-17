@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from 'react-i18next'
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
@@ -12,6 +13,8 @@ import { Button } from './ui/button'
 import { Switch } from './ui/switch'
 
 export default function OAuthAccounts({ provider }: { provider: Provider }) {
+  const { t } = useTranslation()
+
   const antigravity = provider.kind === 'antigravity_oauth'
   const input = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
@@ -80,7 +83,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
   const columns: ColumnDef<UpstreamKey>[] = [
     {
       accessorKey: 'file_name',
-      header: '来源',
+      header: t('source'),
       cell: ({ row }) => (
         <span
           className="block max-w-40 truncate text-xs"
@@ -92,7 +95,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
     },
     {
       id: 'email',
-      header: '邮箱',
+      header: t('email'),
       cell: ({ row }) => (
         <span
           className="block max-w-48 truncate text-xs"
@@ -109,7 +112,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
     },
     {
       id: 'account',
-      header: antigravity ? '项目' : '工作区',
+      header: antigravity ? t('project') : t('workspace'),
       cell: ({ row }) => (
         <code
           className="block max-w-40 truncate text-xs"
@@ -126,13 +129,13 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
     },
     {
       accessorKey: 'runtime_status',
-      header: '运行状态',
+      header: t('runtimeStatus'),
       cell: ({ row }) => (
         <Status
           value={row.original.runtime_status}
           label={
             row.original.runtime_status === 'auth_invalid'
-              ? '需重新登录'
+              ? t('signInAgain')
               : undefined
           }
         />
@@ -140,7 +143,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
     },
     {
       accessorKey: 'last_used_at',
-      header: '最近使用',
+      header: t('recentUse'),
       cell: ({ row }) => (
         <span className="text-xs tabular-nums text-muted-foreground">
           {displayDate(row.original.last_used_at)}
@@ -149,11 +152,11 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
     },
     {
       accessorKey: 'enabled',
-      header: '启用',
+      header: t('enable'),
       size: 60,
       cell: ({ row }) => (
         <Switch
-          aria-label={`启用 ${row.original.file_name}`}
+          aria-label={t('enableName', { name: row.original.file_name })}
           checked={row.original.enabled}
           disabled={
             toggle.isPending && toggle.variables?.id === row.original.id
@@ -170,7 +173,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
       size: 48,
       cell: ({ row }) => (
         <ConfirmButton
-          title="删除账号凭据？"
+          title={t('deleteAccountCredentials')}
           pending={remove.isPending}
           onConfirm={() => remove.mutate(row.original.id)}
         >
@@ -178,7 +181,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
             size="icon-sm"
             variant="ghost"
             className="text-muted-foreground hover:text-destructive"
-            aria-label={`删除 ${row.original.file_name}`}
+            aria-label={t('deleteName', { name: row.original.file_name })}
           >
             <Trash2 />
           </Button>
@@ -189,7 +192,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">OAuth 账号</h2>
+        <h2 className="text-sm font-semibold">{t('oauthAccounts')}</h2>
         <div className="flex gap-2">
           <OAuthLoginButton provider={provider} />
           <Button
@@ -198,7 +201,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
             onClick={() => input.current?.click()}
           >
             {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
-            {antigravity ? '导入账号 JSON' : '上传 auth.json'}
+            {antigravity ? t('importAccountJson') : t('uploadAuthJson')}
           </Button>
         </div>
         <input
@@ -207,31 +210,33 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
           multiple
           accept=".json,application/json"
           className="hidden"
-          aria-label="上传 OAuth 账号文件"
+          aria-label={t('uploadOauthAccountFile')}
           onChange={(event) => upload(event.target.files)}
         />
       </div>
       {antigravity && (
         <p className="text-xs leading-5 text-muted-foreground">
-          实验性接入，尚无订阅账号实测。个人订阅的第三方访问受{' '}
-          <a
-            className="text-link underline"
-            href="https://antigravity.google/terms"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Google 条款
-          </a>
-          限制。导入前需配置签发令牌的 OAuth 客户端，见
-          <a
-            className="text-link underline"
-            href="https://github.com/Sanjeever/model-confluence/blob/main/docs/operations.md#antigravity-oauth"
-            target="_blank"
-            rel="noreferrer"
-          >
-            接入说明
-          </a>
-          。
+          <Trans
+            i18nKey="experimentalSubscription"
+            components={{
+              termsLink: (
+                <a
+                  className="text-link underline"
+                  href="https://antigravity.google/terms"
+                  target="_blank"
+                  rel="noreferrer"
+                />
+              ),
+              guideLink: (
+                <a
+                  className="text-link underline"
+                  href={`https://github.com/Sanjeever/model-confluence/blob/main/docs/operations${document.documentElement.lang === 'zh-CN' ? '.zh-CN' : ''}.md#antigravity-oauth`}
+                  target="_blank"
+                  rel="noreferrer"
+                />
+              ),
+            }}
+          />
         </p>
       )}
       <ErrorNotice error={toggle.error ?? remove.error} />
@@ -244,7 +249,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
         data={provider.keys}
         columns={columns}
         rowID={(row) => String(row.id)}
-        empty="暂无账号"
+        empty={t('noAccounts')}
         minWidth={850}
         expanded={(key) => (
           <div className="space-y-4">
@@ -252,24 +257,30 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
             <MetaGrid
               items={[
                 {
-                  label: antigravity ? 'Google 账号 ID' : '工作区 ID',
+                  label: antigravity ? t('googleAccountId') : t('workspaceId'),
                   value: antigravity
                     ? key.antigravity_identity?.subject
                     : key.oauth_identity?.account_id,
                 },
                 {
-                  label: antigravity ? '项目 ID' : '套餐',
+                  label: antigravity ? t('projectId') : t('plan'),
                   value: antigravity
                     ? key.antigravity_identity?.project_id
                     : key.oauth_identity?.plan,
                 },
                 {
-                  label: '访问令牌到期',
+                  label: t('accessTokenExpires'),
                   value: displayDate(key.access_token_expires_at),
                 },
-                { label: '最近刷新', value: displayDate(key.last_refresh) },
-                { label: '恢复时间', value: displayDate(key.recover_at) },
-                { label: '状态原因', value: key.runtime_reason },
+                {
+                  label: t('lastRefresh'),
+                  value: displayDate(key.last_refresh),
+                },
+                {
+                  label: t('recoveryTime'),
+                  value: displayDate(key.recover_at),
+                },
+                { label: t('statusReason'), value: key.runtime_reason },
               ]}
             />
             <UpstreamLimits keyID={key.id} />

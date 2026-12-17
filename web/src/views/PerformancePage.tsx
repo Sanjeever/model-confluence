@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMemo, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
@@ -20,12 +21,30 @@ import {
 import { Button } from '@/components/ui/button'
 
 const statuses = [
-  { key: 'completed', label: '已完成', color: 'var(--success)' },
-  { key: 'failed', label: '失败', color: 'var(--destructive)' },
-  { key: 'cancelled', label: '已取消', color: 'var(--muted-foreground)' },
-  { key: 'in_progress', label: '进行中', color: 'var(--info)' },
+  {
+    key: 'completed',
+    label: 'completed',
+    color: 'var(--success)',
+  },
+  {
+    key: 'failed',
+    label: 'failed',
+    color: 'var(--destructive)',
+  },
+  {
+    key: 'cancelled',
+    label: 'cancelled',
+    color: 'var(--muted-foreground)',
+  },
+  {
+    key: 'in_progress',
+    label: 'inProgress',
+    color: 'var(--info)',
+  },
 ] as const
 export default function PerformancePage() {
+  const { t } = useTranslation()
+
   const [range, setRange] = useState(() => todayRange())
   const location = useLocation()
   const [from, to] = rangeBounds(range)
@@ -43,7 +62,7 @@ export default function PerformancePage() {
     () => [
       {
         accessorKey: 'created_at',
-        header: '请求时间',
+        header: t('requestTime'),
         size: 160,
         cell: ({ row }) => (
           <Link
@@ -57,23 +76,23 @@ export default function PerformancePage() {
       },
       {
         accessorKey: 'virtual_model',
-        header: '模型',
+        header: t('model'),
         cell: ({ row }) => (
           <code
             className="block max-w-40 truncate text-xs"
             title={row.original.virtual_model}
           >
-            {row.original.virtual_model || '未指定'}
+            {row.original.virtual_model || t('unspecified')}
           </code>
         ),
       },
       {
         id: 'upstream',
-        header: '上游',
+        header: t('upstream'),
         cell: ({ row }) => (
           <div className="max-w-44">
             <span className="block truncate text-xs">
-              {row.original.provider_name || '未调用'}
+              {row.original.provider_name || t('notCalled')}
             </span>
             {row.original.upstream_model && (
               <code
@@ -88,7 +107,7 @@ export default function PerformancePage() {
       },
       {
         id: 'protocol',
-        header: '协议',
+        header: t('protocol'),
         size: 210,
         cell: ({ row }) => (
           <ProtocolFlow
@@ -99,27 +118,27 @@ export default function PerformancePage() {
       },
       {
         accessorKey: 'status',
-        header: '状态',
+        header: t('status'),
         size: 100,
         cell: ({ row }) => <Status value={row.original.status} />,
       },
       {
         accessorKey: 'first_content_ms',
-        header: '首内容',
+        header: t('firstContent'),
         size: 85,
         meta: { align: 'right' },
         cell: ({ row }) => formatDuration(row.original.first_content_ms),
       },
       {
         accessorKey: 'total_ms',
-        header: '总耗时',
+        header: t('totalTime'),
         size: 85,
         meta: { align: 'right' },
         cell: ({ row }) => formatDuration(row.original.total_ms),
       },
       {
         id: 'response',
-        header: '响应',
+        header: t('response'),
         size: 210,
         cell: ({ row }) => (
           <span
@@ -134,15 +153,15 @@ export default function PerformancePage() {
         ),
       },
     ],
-    [location.pathname, location.search],
+    [t, location.pathname, location.search],
   )
   return (
     <>
-      <PageHeader title="性能监控">
+      <PageHeader title={t('performance')}>
         <Button
           variant="outline"
           size="icon"
-          aria-label="刷新性能数据"
+          aria-label={t('refreshPerformance')}
           disabled={performance.isFetching}
           onClick={() => performance.refetch()}
         >
@@ -158,28 +177,28 @@ export default function PerformancePage() {
       />
       <div className="metric-strip">
         <MetricCard
-          label="请求数"
+          label={t('requestCount')}
           value={formatCount(overview?.request_count)}
           loading={performance.isPending}
         />
         <MetricCard
-          label="成功率"
+          label={t('successRate')}
           value={formatPercent(overview?.success_rate)}
           loading={performance.isPending}
         />
         <MetricCard
-          label="首内容 P95"
+          label={t('p95FirstContent')}
           value={formatDuration(overview?.first_content_latency.p95)}
           loading={performance.isPending}
         />
         <MetricCard
-          label="总耗时 P95"
+          label={t('p95TotalTime')}
           value={formatDuration(overview?.total_latency.p95)}
           loading={performance.isPending}
         />
       </div>
       <section>
-        <h2 className="section-heading">异常与慢请求</h2>
+        <h2 className="section-heading">{t('failedAndSlowRequests')}</h2>
         <DataTable
           data={overview?.attention_requests ?? []}
           columns={columns}
@@ -188,19 +207,19 @@ export default function PerformancePage() {
           fetching={performance.isFetching}
           empty={
             overview?.request_count
-              ? '所选日期没有异常与慢请求'
-              : '所选日期暂无请求'
+              ? t('noFailedOrSlowRequestsIn')
+              : t('noRequestsInThisDateRange')
           }
           minWidth={1080}
         />
       </section>
       <section className="section">
-        <h2 className="section-heading">状态分布</h2>
+        <h2 className="section-heading">{t('statusBreakdown')}</h2>
         <div className="flex h-1.5 overflow-hidden rounded-full bg-muted">
           {statuses.map((item) => (
             <div
               key={item.key}
-              title={`${item.label} ${overview?.status_counts[item.key] ?? 0}`}
+              title={`${t(item.label)} ${overview?.status_counts[item.key] ?? 0}`}
               style={{
                 width: overview?.request_count
                   ? `${(overview.status_counts[item.key] / overview.request_count) * 100}%`

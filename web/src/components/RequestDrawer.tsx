@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { useEffect, useState } from 'react'
 import {
   ChevronDown,
@@ -50,6 +52,8 @@ export default function RequestDrawer({
   error?: Error | null
   onRetry?: () => void
 }) {
+  const { t } = useTranslation()
+
   const [reveal, setReveal] = useState(false)
   const [selected, setSelected] = useState('inbound')
   useEffect(() => {
@@ -75,18 +79,18 @@ export default function RequestDrawer({
       <SheetContent className="gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[min(1200px,100vw)]">
         <SheetHeader className="shrink-0 border-b px-5 py-4 pr-14">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <SheetTitle>请求详情</SheetTitle>
+            <SheetTitle>{t('requestDetails')}</SheetTitle>
             {detail && (
               <div className="flex min-w-0 items-center gap-1">
                 <code className="truncate text-xs text-muted-foreground">
                   {detail.id}
                 </code>
-                <CopyButton value={detail.id} label="复制请求 ID" />
+                <CopyButton value={detail.id} label={t('copyRequestId')} />
               </div>
             )}
           </div>
           <SheetDescription className="sr-only">
-            请求摘要、上游尝试及协议载荷
+            {t('summaryUpstreamAttemptsAndProtocolPayloads')}
           </SheetDescription>
         </SheetHeader>
         {error ? (
@@ -105,24 +109,24 @@ export default function RequestDrawer({
                     className="text-link text-xs"
                     to={`/requests/${detail.replay_of}`}
                   >
-                    原请求
+                    {t('originalRequest')}
                   </Link>
                 )}
                 <code className="text-sm font-medium">
-                  {detail.virtual_model || '未指定模型'}
+                  {detail.virtual_model || t('noModelSpecified')}
                 </code>
                 <ProtocolFlow
                   inbound={detail.inbound_protocol}
                   upstream={detail.upstream_protocol}
                 />
                 <span className="ml-auto text-xs text-muted-foreground">
-                  首内容{' '}
+                  {t('firstContent')}{' '}
                   <span className="ml-1 tabular-nums text-foreground">
                     {formatDuration(detail.first_content_ms)}
                   </span>
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  总耗时{' '}
+                  {t('totalTime')}{' '}
                   <span className="ml-1 tabular-nums text-foreground">
                     {formatDuration(detail.total_ms)}
                   </span>
@@ -139,14 +143,14 @@ export default function RequestDrawer({
               {!!detail.route_decisions?.length && (
                 <details className="mt-3 text-xs">
                   <summary className="w-fit cursor-pointer text-muted-foreground">
-                    路由决策
+                    {t('routingDecisions')}
                   </summary>
                   <div className="mt-3 space-y-2">
                     <RouteDecisions decisions={detail.route_decisions} />
                     {detail.routing_events?.map((event, index) => (
                       <p key={index} className="text-muted-foreground">
-                        候选 {event.candidate_id} · 密钥 {event.key_id} ·{' '}
-                        {event.action}
+                        {t('candidate')} {event.candidate_id} {t('key')}{' '}
+                        {event.key_id} · {event.action}
                       </p>
                     ))}
                   </div>
@@ -154,31 +158,33 @@ export default function RequestDrawer({
               )}
               <details className="group mt-4">
                 <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground">
-                  请求信息
+                  {t('requestInformation')}
                   <ChevronDown className="size-3 transition-transform group-open:rotate-180" />
                 </summary>
                 <div className="pt-4">
                   <MetaGrid
                     items={[
                       {
-                        label: '请求时间',
+                        label: t('requestTime'),
                         value: displayDate(detail.created_at),
                       },
-                      { label: '访问密钥', value: detail.access_key_name },
+                      { label: t('accessKey'), value: detail.access_key_name },
                       {
-                        label: '请求方式',
-                        value: detail.stream ? '流式' : '非流式',
+                        label: t('mode'),
+                        value: detail.stream
+                          ? t('streaming')
+                          : t('nonStreaming'),
                       },
                       {
-                        label: '输入 Token',
+                        label: t('inputTokens'),
                         value: formatCount(detail.input_tokens),
                       },
                       {
-                        label: '缓存读 / 写',
+                        label: t('cacheReadWrite'),
                         value: `${formatCount(detail.cache_read_tokens)} / ${formatCount(detail.cache_write_tokens)}`,
                       },
                       {
-                        label: '输出 / 推理 Token',
+                        label: t('outputReasoningTokens'),
                         value: `${formatCount(detail.output_tokens)} / ${formatCount(detail.reasoning_tokens)}`,
                       },
                     ]}
@@ -188,17 +194,17 @@ export default function RequestDrawer({
             </div>
             <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[210px_minmax(0,1fr)] md:grid-rows-1">
               <nav
-                aria-label="调用过程"
+                aria-label={t('requestTimeline')}
                 className="flex gap-1 overflow-x-auto border-b bg-muted/20 p-3 md:flex-col md:overflow-y-auto md:border-r md:border-b-0"
               >
                 <Node
-                  label="入站请求"
+                  label={t('inboundRequest')}
                   selected={selected === 'inbound'}
                   onClick={() => setSelected('inbound')}
                   icon="in"
                 />
                 <div className="hidden px-3 pt-4 pb-2 text-[11px] text-muted-foreground md:block">
-                  上游尝试 · {detail.attempts.length}
+                  {t('upstreamAttempts')} {detail.attempts.length}
                 </div>
                 {detail.attempts.map((item) => (
                   <Node
@@ -213,24 +219,24 @@ export default function RequestDrawer({
                 ))}
                 {!detail.attempts.length && (
                   <span className="hidden px-3 py-2 text-xs text-muted-foreground md:block">
-                    尚未调用上游
+                    {t('noUpstreamCallsYet')}
                   </span>
                 )}
                 <div className="hidden h-3 md:block" />
                 <Node
-                  label="客户端响应"
+                  label={t('clientResponse')}
                   selected={selected === 'response'}
                   onClick={() => setSelected('response')}
                   icon="out"
                 />
                 <Node
-                  label="转换差异"
+                  label={t('conversionDiff')}
                   selected={selected === 'diff'}
                   onClick={() => setSelected('diff')}
                 />
                 {!detail.payload_pruned && detail.status !== 'in_progress' && (
                   <Node
-                    label="调试重放"
+                    label={t('replay')}
                     selected={selected === 'replay'}
                     onClick={() => setSelected('replay')}
                   />
@@ -240,14 +246,16 @@ export default function RequestDrawer({
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <h2 className="text-sm font-semibold">
                     {selected === 'diff'
-                      ? '请求转换差异'
+                      ? t('requestConversionDiff')
                       : selected === 'replay'
-                        ? '调试重放'
+                        ? t('replay')
                         : attempt
-                          ? `上游尝试 ${attempt.position + 1}`
+                          ? t('attemptNumber', {
+                              position: attempt.position + 1,
+                            })
                           : selected === 'response'
-                            ? '客户端响应'
-                            : '入站请求'}
+                            ? t('clientResponse')
+                            : t('inboundRequest')}
                   </h2>
                   <Button
                     size="sm"
@@ -255,7 +263,7 @@ export default function RequestDrawer({
                     onClick={() => setReveal(!reveal)}
                   >
                     {reveal ? <EyeOff /> : <Eye />}
-                    {reveal ? '遮罩凭据' : '显示凭据'}
+                    {reveal ? t('maskCredentials') : t('showCredentials')}
                   </Button>
                 </div>
                 {selected === 'diff' ? (
@@ -263,7 +271,7 @@ export default function RequestDrawer({
                     {detail.attempts.map((a) => (
                       <section key={a.id}>
                         <h3 className="mb-3 text-xs font-medium">
-                          尝试 {a.position + 1} · {a.provider_name} /{' '}
+                          {t('attempt')} {a.position + 1} · {a.provider_name} /{' '}
                           {a.upstream_model}
                         </h3>
                         <PayloadDiff
@@ -294,7 +302,11 @@ export default function RequestDrawer({
                         : detail.request_body
                     }
                     reveal={reveal}
-                    headerLabel={selected === 'response' ? '响应头' : '请求头'}
+                    headerLabel={
+                      selected === 'response'
+                        ? t('responseHeaders')
+                        : t('requestHeaders')
+                    }
                     stream={selected === 'response' && detail.stream}
                     summary={detail.response_summary}
                     pruned={detail.payload_pruned}
@@ -372,24 +384,29 @@ function AttemptPayload({
   attempt: AttemptDetail
   reveal: boolean
 }) {
+  const { t } = useTranslation()
+
   return (
     <div className="space-y-5">
       <MetaGrid
         items={[
-          { label: '状态', value: <Status value={attempt.status} /> },
+          { label: t('status'), value: <Status value={attempt.status} /> },
           {
-            label: '上游协议 / 传输',
+            label: t('upstreamProtocolTransport'),
             value: `${protocolName(attempt.upstream_protocol)} / ${attempt.upstream_stream ? 'SSE' : 'JSON'}`,
           },
-          { label: '响应状态', value: attempt.response_status ?? '—' },
+          { label: t('httpStatus'), value: attempt.response_status ?? '—' },
           {
-            label: '真实模型',
+            label: t('upstreamModel'),
             value: <code className="text-xs">{attempt.upstream_model}</code>,
           },
-          { label: '上游凭据', value: attempt.upstream_key_name || '未命名' },
-          { label: '总耗时', value: formatDuration(attempt.total_ms) },
           {
-            label: '上游端点',
+            label: t('upstreamCredentials'),
+            value: attempt.upstream_key_name || t('unnamed'),
+          },
+          { label: t('totalTime'), value: formatDuration(attempt.total_ms) },
+          {
+            label: t('upstreamEndpoint'),
             value: (
               <code className="break-all text-xs">
                 {attempt.upstream_endpoint}
@@ -397,7 +414,7 @@ function AttemptPayload({
             ),
           },
           {
-            label: '忽略参数',
+            label: t('ignoredParameters'),
             value: attempt.ignored_parameters.length
               ? attempt.ignored_parameters.join('、')
               : '—',
@@ -414,10 +431,10 @@ function AttemptPayload({
       )}
       <Tabs defaultValue="response">
         <TabsList>
-          <TabsTrigger value="request">发送到上游</TabsTrigger>
-          <TabsTrigger value="response">上游响应</TabsTrigger>
+          <TabsTrigger value="request">{t('sentUpstream')}</TabsTrigger>
+          <TabsTrigger value="response">{t('upstreamResponse')}</TabsTrigger>
           {attempt.raw_usage_json && (
-            <TabsTrigger value="usage">原始用量</TabsTrigger>
+            <TabsTrigger value="usage">{t('rawUsage')}</TabsTrigger>
           )}
         </TabsList>
         <TabsContent value="request" className="pt-3">
@@ -430,7 +447,7 @@ function AttemptPayload({
         </TabsContent>
         <TabsContent value="response" className="pt-3">
           <PayloadPair
-            headerLabel="响应头"
+            headerLabel={t('responseHeaders')}
             headers={attempt.response_headers}
             body={attempt.response_body}
             reveal={reveal}
@@ -451,7 +468,7 @@ function PayloadPair({
   headers,
   body,
   reveal,
-  headerLabel = '请求头',
+  headerLabel = i18n.t('requestHeaders'),
   stream,
   summary,
   pruned,
@@ -466,7 +483,10 @@ function PayloadPair({
   pruned?: boolean
   pending?: boolean
 }) {
-  if (pruned) return <EmptyState>载荷已按日志保留策略清理</EmptyState>
+  const { t } = useTranslation()
+
+  if (pruned)
+    return <EmptyState>{t('payloadPrunedByTheRetentionPolicy')}</EmptyState>
   return (
     <div className="space-y-4">
       <details className="group">
@@ -477,7 +497,7 @@ function PayloadPair({
         <JsonPayload value={reveal ? headers : maskHeaders(headers)} />
       </details>
       {pending && !body ? (
-        <EmptyState>请求进行中，载荷将在上游尝试结束后展示</EmptyState>
+        <EmptyState>{t('requestInProgressPayloadsAppearWhen')}</EmptyState>
       ) : stream ? (
         <StreamResponseViewer body={body} summary={summary} />
       ) : (

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMemo } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
@@ -37,6 +38,8 @@ import {
 import { Button } from '@/components/ui/button'
 
 export default function OverviewPage() {
+  const { t } = useTranslation()
+
   const [params, setParams] = useSearchParams()
   const today = todayRange()
   const dateRange: DateRangeValue = [
@@ -116,7 +119,7 @@ export default function OverviewPage() {
     () => [
       {
         accessorKey: 'created_at',
-        header: '请求时间',
+        header: t('requestTime'),
         size: 155,
         cell: ({ row }) => (
           <span className="text-xs tabular-nums text-muted-foreground">
@@ -126,7 +129,7 @@ export default function OverviewPage() {
       },
       {
         accessorKey: 'id',
-        header: '请求 ID',
+        header: t('requestId'),
         size: 135,
         cell: ({ row }) => (
           <Link
@@ -144,7 +147,7 @@ export default function OverviewPage() {
       },
       {
         accessorKey: 'virtual_model',
-        header: '模型',
+        header: t('model'),
         size: 150,
         cell: ({ row }) => (
           <code
@@ -157,7 +160,7 @@ export default function OverviewPage() {
       },
       {
         id: 'protocol',
-        header: '协议',
+        header: t('protocol'),
         size: 190,
         cell: ({ row }) => (
           <ProtocolFlow
@@ -168,17 +171,17 @@ export default function OverviewPage() {
       },
       {
         accessorKey: 'stream',
-        header: '方式',
+        header: t('requestMode'),
         size: 65,
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground">
-            {row.original.stream ? '流式' : '非流式'}
+            {row.original.stream ? t('streaming') : t('nonStreaming')}
           </span>
         ),
       },
       {
         accessorKey: 'access_key_name',
-        header: '访问密钥',
+        header: t('accessKey'),
         size: 110,
         cell: ({ row }) => (
           <span
@@ -191,7 +194,7 @@ export default function OverviewPage() {
       },
       {
         accessorKey: 'first_content_ms',
-        header: '首内容',
+        header: t('firstContent'),
         size: 85,
         meta: { align: 'right' },
         cell: ({ row }) => (
@@ -202,7 +205,7 @@ export default function OverviewPage() {
       },
       {
         accessorKey: 'total_ms',
-        header: '总耗时',
+        header: t('totalTime'),
         size: 85,
         meta: { align: 'right' },
         cell: ({ row }) => (
@@ -213,21 +216,21 @@ export default function OverviewPage() {
       },
       {
         accessorKey: 'status',
-        header: '状态',
+        header: t('status'),
         size: 95,
         cell: ({ row }) => (
           <div>
             <Status value={row.original.status} />
             {row.original.payload_pruned && (
               <span className="mt-1 block text-[11px] text-muted-foreground">
-                载荷已清理
+                {t('payloadPruned')}
               </span>
             )}
           </div>
         ),
       },
     ],
-    [location.pathname, location.search],
+    [t, location.pathname, location.search],
   )
   function closeDetail() {
     const returnTo = (location.state as { returnTo?: string } | null)?.returnTo
@@ -237,12 +240,12 @@ export default function OverviewPage() {
   }
   return (
     <>
-      <PageHeader title="使用记录">
+      <PageHeader title={t('requestLog')}>
         <StorageManagement />
         <Button
           variant="outline"
           size="icon"
-          aria-label="刷新请求"
+          aria-label={t('refreshRequests')}
           onClick={() => {
             requests.refetch()
             if (detailID) detail.refetch()
@@ -260,20 +263,22 @@ export default function OverviewPage() {
           }
         />
         <FilterSelect
-          placeholder="访问密钥"
+          placeholder={t('accessKey')}
           value={keyID}
           onChange={(value) => update({ access_key_id: value, page: '1' })}
           searchable
           options={
             keys.data?.map((key) => ({
               value: String(key.id),
-              label: key.archived ? `${key.name}（已归档）` : key.name,
+              label: key.archived
+                ? t('archivedKey', { name: key.name })
+                : key.name,
             })) ?? []
           }
         />
         <SearchField
           key={requestID}
-          placeholder="搜索请求 ID"
+          placeholder={t('searchRequestId')}
           value={requestID}
           onChange={(value) => update({ request_id: value, page: '1' })}
           className="sm:ml-auto"
@@ -281,24 +286,29 @@ export default function OverviewPage() {
       </div>
       <details className="mb-4 text-xs">
         <summary className="w-fit cursor-pointer text-muted-foreground">
-          更多筛选{Object.values(extraFilters).some(Boolean) ? ' · 已应用' : ''}
+          {t('moreFilters')}
+          {Object.values(extraFilters).some(Boolean) ? t('filtersActive') : ''}
         </summary>
         <div className="filter-bar mt-3">
           <FilterSelect
-            placeholder="状态"
+            placeholder={t('status')}
             value={extraFilters.status}
             onChange={(value) => update({ status: value, page: '1' })}
             options={[
-              { value: 'completed', label: '已完成' },
-              { value: 'failed', label: '失败' },
-              { value: 'cancelled', label: '已取消' },
-              { value: 'in_progress', label: '进行中' },
+              { value: 'completed', label: t('completed') },
+              { value: 'failed', label: t('failed') },
+              { value: 'cancelled', label: t('cancelled') },
+              { value: 'in_progress', label: t('inProgress') },
             ]}
           />
           {(['inbound_protocol', 'upstream_protocol'] as const).map((key) => (
             <FilterSelect
               key={key}
-              placeholder={key === 'inbound_protocol' ? '入站协议' : '上游协议'}
+              placeholder={
+                key === 'inbound_protocol'
+                  ? t('inboundProtocol')
+                  : t('upstreamProtocol')
+              }
               value={extraFilters[key]}
               onChange={(value) => update({ [key]: value, page: '1' })}
               options={[
@@ -311,9 +321,9 @@ export default function OverviewPage() {
           ))}
           {(
             [
-              ['provider', '供应商全名'],
-              ['virtual_model', '虚拟模型全名'],
-              ['upstream_model', '真实模型全名'],
+              ['provider', t('exactProviderName')],
+              ['virtual_model', t('exactVirtualModelName')],
+              ['upstream_model', t('exactUpstreamModelName')],
             ] as const
           ).map(([key, label]) => (
             <SearchField
@@ -335,7 +345,7 @@ export default function OverviewPage() {
               })
             }
           >
-            清除
+            {t('clear')}
           </Button>
         </div>
       </details>
@@ -347,7 +357,11 @@ export default function OverviewPage() {
         rowID={(row) => row.id}
         loading={requests.isPending}
         fetching={requests.isFetching}
-        empty={requestID || keyID ? '没有匹配条件的请求' : '所选日期暂无请求'}
+        empty={
+          requestID || keyID
+            ? t('noMatchingRequests')
+            : t('noRequestsInThisDateRange')
+        }
         total={requests.data?.total ?? 0}
         pagination={{ pageIndex: page - 1, pageSize }}
         onPaginationChange={(next) =>

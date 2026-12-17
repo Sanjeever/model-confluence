@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import { preferredLanguage, setLanguage, type Language } from '@/i18n'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -59,15 +61,43 @@ type PasswordForm = {
 }
 const navigation = [
   [
-    { path: '/performance', label: '性能监控', icon: Activity },
-    { path: '/requests', label: '使用记录', icon: Database },
-    { path: '/usage', label: '用量统计', icon: ArrowRightLeft },
-    { path: '/health', label: '上游健康', icon: HeartPulse },
+    {
+      path: '/performance',
+      label: 'performance',
+      icon: Activity,
+    },
+    {
+      path: '/requests',
+      label: 'requestLog',
+      icon: Database,
+    },
+    {
+      path: '/usage',
+      label: 'usage',
+      icon: ArrowRightLeft,
+    },
+    {
+      path: '/health',
+      label: 'upstreamHealth',
+      icon: HeartPulse,
+    },
   ],
   [
-    { path: '/providers', label: '供应商', icon: Server },
-    { path: '/models', label: '模型路由', icon: Settings2 },
-    { path: '/access-keys', label: '访问密钥', icon: KeyRound },
+    {
+      path: '/providers',
+      label: 'providers',
+      icon: Server,
+    },
+    {
+      path: '/models',
+      label: 'modelRoutes',
+      icon: Settings2,
+    },
+    {
+      path: '/access-keys',
+      label: 'accessKeys',
+      icon: KeyRound,
+    },
   ],
 ]
 
@@ -76,6 +106,8 @@ export default function ConsoleLayout({
 }: {
   onSignedOut: () => void
 }) {
+  const { t } = useTranslation()
+
   const [mobileOpen, setMobileOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
   const { mode, setMode } = useTheme()
@@ -100,7 +132,10 @@ export default function ConsoleLayout({
     },
   })
   const links = (
-    <nav aria-label="主导航" className="flex-1 space-y-6 px-3 py-5">
+    <nav
+      aria-label={t('mainNavigation')}
+      className="flex-1 space-y-6 px-3 py-5"
+    >
       {navigation.map((group, index) => (
         <div key={index} className="space-y-1">
           {group.map(({ path, label, icon: Icon }) => (
@@ -118,7 +153,7 @@ export default function ConsoleLayout({
               }
             >
               <Icon className="size-4" strokeWidth={1.7} />
-              {label}
+              {t(label)}
             </NavLink>
           ))}
         </div>
@@ -136,16 +171,16 @@ export default function ConsoleLayout({
           >
             <span className="flex items-center gap-2.5">
               <span className="flex size-6 items-center justify-center rounded-full border bg-surface text-[11px] font-medium">
-                管
+                {t('avatar')}
               </span>
-              管理员
+              {t('administrator')}
             </span>
             <ChevronDown className="size-3.5 text-muted-foreground" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" className="w-48">
           <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-            外观
+            {t('appearance')}
           </DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={mode}
@@ -153,15 +188,33 @@ export default function ConsoleLayout({
           >
             <DropdownMenuRadioItem value="system">
               <Monitor className="size-4" />
-              跟随系统
+              {t('system')}
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="light">
               <Sun className="size-4" />
-              浅色
+              {t('light')}
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="dark">
               <Moon className="size-4" />
-              深色
+              {t('dark')}
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+            {t('language')}
+          </DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={preferredLanguage()}
+            onValueChange={(value) => setLanguage(value as Language)}
+          >
+            <DropdownMenuRadioItem value="system">
+              {t('systemLanguage')}
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="en" lang="en">
+              English
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="zh-CN" lang="zh-CN">
+              简体中文
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
@@ -173,14 +226,14 @@ export default function ConsoleLayout({
             }}
           >
             <LockKeyhole />
-            修改密码
+            {t('changePassword')}
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={logout.isPending}
             onSelect={() => logout.mutate()}
           >
             <LogOut />
-            退出登录
+            {t('signOut')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -188,10 +241,12 @@ export default function ConsoleLayout({
   )
   return (
     <div className="min-h-dvh lg:flex lg:h-dvh lg:overflow-hidden">
-      <aside className="hidden w-52 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
         <div className="flex h-16 shrink-0 items-center gap-2.5 px-6">
           <img src="/model-confluence.svg" alt="" className="size-7" />
-          <span className="text-base font-semibold tracking-tight">模汇</span>
+          <span className="text-base font-semibold tracking-tight">
+            {t('productName')}
+          </span>
         </div>
         {links}
         {account}
@@ -200,12 +255,12 @@ export default function ConsoleLayout({
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background px-4 lg:hidden">
           <div className="flex items-center gap-2">
             <img src="/model-confluence.svg" alt="" className="size-6" />
-            <span className="font-semibold">模汇</span>
+            <span className="font-semibold">{t('productName')}</span>
           </div>
           <Button
             variant="ghost"
             size="icon"
-            aria-label="打开导航"
+            aria-label={t('openNavigation')}
             onClick={() => setMobileOpen(true)}
           >
             <Menu />
@@ -224,9 +279,9 @@ export default function ConsoleLayout({
           className="gap-0 bg-sidebar p-0 data-[side=left]:w-64 data-[side=left]:sm:max-w-64"
         >
           <SheetHeader className="h-16 justify-center border-b px-6">
-            <SheetTitle>模汇</SheetTitle>
+            <SheetTitle>{t('productName')}</SheetTitle>
             <SheetDescription className="sr-only">
-              主导航与管理员设置
+              {t('navigationAndAdministratorSettings')}
             </SheetDescription>
           </SheetHeader>
           {links}
@@ -244,9 +299,9 @@ export default function ConsoleLayout({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>修改管理员密码</DialogTitle>
+            <DialogTitle>{t('changeAdministratorPassword')}</DialogTitle>
             <DialogDescription className="sr-only">
-              修改后需要重新登录
+              {t('signInAgainAfterChangingYour')}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -257,38 +312,45 @@ export default function ConsoleLayout({
             className="space-y-4"
           >
             <div className="field">
-              <Label htmlFor="current-password">当前密码</Label>
+              <Label htmlFor="current-password">{t('currentPassword')}</Label>
               <Input
                 id="current-password"
                 type="password"
                 autoComplete="current-password"
                 {...form.register('current_password', {
-                  required: '请输入当前密码',
+                  required: 'enterYourCurrentPassword',
                 })}
                 aria-invalid={!!form.formState.errors.current_password}
               />
               <p className="field__error">
-                {form.formState.errors.current_password?.message}
+                {form.formState.errors.current_password?.message &&
+                  t(form.formState.errors.current_password?.message)}
               </p>
             </div>
             <div className="field">
-              <Label htmlFor="new-password">新密码</Label>
+              <Label htmlFor="new-password">{t('newPassword')}</Label>
               <Input
                 id="new-password"
                 type="password"
                 autoComplete="new-password"
                 {...form.register('new_password', {
-                  required: '请输入新密码',
-                  minLength: { value: 12, message: '新密码至少需要 12 个字符' },
+                  required: 'enterANewPassword',
+                  minLength: {
+                    value: 12,
+                    message: 'useAtLeast12Characters',
+                  },
                 })}
                 aria-invalid={!!form.formState.errors.new_password}
               />
               <p className="field__error">
-                {form.formState.errors.new_password?.message}
+                {form.formState.errors.new_password?.message &&
+                  t(form.formState.errors.new_password?.message)}
               </p>
             </div>
             <div className="field">
-              <Label htmlFor="confirm-password">确认新密码</Label>
+              <Label htmlFor="confirm-password">
+                {t('confirmNewPassword')}
+              </Label>
               <Input
                 id="confirm-password"
                 type="password"
@@ -296,12 +358,13 @@ export default function ConsoleLayout({
                 {...form.register('confirm_password', {
                   validate: (value) =>
                     value === form.getValues('new_password') ||
-                    '两次输入的新密码不一致',
+                    'passwordsDoNotMatch',
                 })}
                 aria-invalid={!!form.formState.errors.confirm_password}
               />
               <p className="field__error">
-                {form.formState.errors.confirm_password?.message}
+                {form.formState.errors.confirm_password?.message &&
+                  t(form.formState.errors.confirm_password?.message)}
               </p>
             </div>
             <ErrorNotice error={changePassword.error} />
@@ -312,7 +375,7 @@ export default function ConsoleLayout({
               disabled={changePassword.isPending}
               onClick={() => setPasswordOpen(false)}
             >
-              取消
+              {t('cancel')}
             </Button>
             <Button
               type="submit"
@@ -320,7 +383,7 @@ export default function ConsoleLayout({
               disabled={changePassword.isPending}
             >
               {changePassword.isPending && <Loader2 className="animate-spin" />}
-              修改密码
+              {t('changePassword')}
             </Button>
           </DialogFooter>
         </DialogContent>

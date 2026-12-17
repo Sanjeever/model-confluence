@@ -1,8 +1,10 @@
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { useMemo } from 'react'
 
 type Difference = { path: string; before: string; after: string }
 const show = (value: unknown) =>
-  value === undefined ? '（字段不存在）' : JSON.stringify(value)
+  value === undefined ? i18n.t('fieldAbsent') : JSON.stringify(value)
 
 export default function PayloadDiff({
   before,
@@ -11,6 +13,8 @@ export default function PayloadDiff({
   before: string
   after: string
 }) {
+  const { t } = useTranslation()
+
   const result = useMemo(() => {
     try {
       const differences: Difference[] = []
@@ -41,9 +45,9 @@ export default function PayloadDiff({
       visit(JSON.parse(before), JSON.parse(after), '$')
       return { differences }
     } catch {
-      return { error: '载荷为空、已清理或不是 JSON，无法比较字段差异。' }
+      return { error: t('cannotCompareFieldsAPayloadIs') }
     }
-  }, [before, after])
+  }, [before, after, t])
   if (result.error)
     return <p className="text-xs text-muted-foreground">{result.error}</p>
   return (
@@ -59,13 +63,17 @@ export default function PayloadDiff({
             </code>
             <div className="grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0">
               <div className="min-w-0 p-3">
-                <span className="text-muted-foreground">客户端请求</span>
+                <span className="text-muted-foreground">
+                  {t('clientRequest')}
+                </span>
                 <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all font-mono">
                   {d.before}
                 </pre>
               </div>
               <div className="min-w-0 p-3">
-                <span className="text-muted-foreground">上游请求</span>
+                <span className="text-muted-foreground">
+                  {t('upstreamRequest')}
+                </span>
                 <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all font-mono">
                   {d.after}
                 </pre>
@@ -74,7 +82,7 @@ export default function PayloadDiff({
           </div>
         ))
       ) : (
-        <p className="text-xs text-muted-foreground">JSON 字段一致</p>
+        <p className="text-xs text-muted-foreground">{t('jsonFieldsMatch')}</p>
       )}
     </div>
   )

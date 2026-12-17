@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { useState, type ReactNode } from 'react'
 import {
   AlertCircle,
@@ -9,7 +11,7 @@ import {
   Search,
 } from 'lucide-react'
 import dayjs from 'dayjs'
-import { zhCN } from 'date-fns/locale'
+import { enUS, zhCN } from 'date-fns/locale'
 import type { DateRange as CalendarRange } from 'react-day-picker'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -65,6 +67,8 @@ export function ErrorNotice({
   error?: Error | null
   retry?: () => void
 }) {
+  const { t } = useTranslation()
+
   if (!error) return null
   return (
     <div
@@ -79,7 +83,7 @@ export function ErrorNotice({
           className="shrink-0 underline underline-offset-4"
           onClick={retry}
         >
-          重试
+          {t('retry')}
         </button>
       )}
     </div>
@@ -101,7 +105,7 @@ export function EmptyState({
   )
 }
 
-export function Loading({ label = '正在加载' }: { label?: string }) {
+export function Loading({ label = i18n.t('loading') }: { label?: string }) {
   return (
     <div
       role="status"
@@ -124,6 +128,8 @@ export function SearchField({
   placeholder: string
   className?: string
 }) {
+  const { t } = useTranslation()
+
   const [input, setInput] = useState(value)
   return (
     <form
@@ -149,7 +155,7 @@ export function SearchField({
         type="submit"
         className="absolute right-2 top-1.5 rounded px-1 text-xs leading-5 text-muted-foreground hover:text-foreground"
       >
-        搜索
+        {t('search')}
       </button>
     </form>
   )
@@ -170,6 +176,8 @@ export function FilterSelect({
   searchable?: boolean
   className?: string
 }) {
+  const { t } = useTranslation()
+
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -190,19 +198,19 @@ export function FilterSelect({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-0">
         <Command>
-          {searchable && <CommandInput placeholder="搜索…" />}
+          {searchable && <CommandInput placeholder={t('searchLabel')} />}
           <CommandList>
-            <CommandEmpty>没有匹配项</CommandEmpty>
+            <CommandEmpty>{t('noMatches')}</CommandEmpty>
             <CommandGroup>
               <CommandItem
-                value={`全部 ${placeholder}`}
+                value={t('allLabel', { label: placeholder })}
                 onSelect={() => {
                   onChange('')
                   setOpen(false)
                 }}
               >
                 <Check className={cn('size-4', value ? 'opacity-0' : '')} />
-                全部{placeholder}
+                {t('allLabel', { label: placeholder })}
               </CommandItem>
               {options.map((option) => (
                 <CommandItem
@@ -256,6 +264,8 @@ export function DateRangePicker({
   value: DateRangeValue
   onChange: (value: DateRangeValue) => void
 }) {
+  const { t } = useTranslation()
+
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<CalendarRange | undefined>()
   function apply(next: DateRangeValue) {
@@ -278,7 +288,7 @@ export function DateRangePicker({
         <Button
           variant="outline"
           className="justify-between font-normal tabular-nums"
-          aria-label="日期范围"
+          aria-label={t('dateRange')}
         >
           {value[0] === value[1] ? value[0] : `${value[0]} — ${value[1]}`}
           <ChevronDown className="size-3.5 text-muted-foreground" />
@@ -293,7 +303,7 @@ export function DateRangePicker({
               variant="ghost"
               onClick={() => apply(todayRange(days))}
             >
-              {days === 1 ? '今天' : `近 ${days} 天`}
+              {days === 1 ? t('today') : t('lastDaysDays', { days })}
             </Button>
           ))}
         </div>
@@ -301,7 +311,7 @@ export function DateRangePicker({
           mode="range"
           selected={draft}
           onSelect={setDraft}
-          locale={zhCN}
+          locale={i18n.language === 'zh-CN' ? zhCN : enUS}
           numberOfMonths={1}
           defaultMonth={draft?.from}
         />
@@ -318,7 +328,7 @@ export function DateRangePicker({
               ])
             }
           >
-            应用
+            {t('apply')}
           </Button>
         </div>
       </PopoverContent>
@@ -328,13 +338,15 @@ export function DateRangePicker({
 
 export function CopyButton({
   value,
-  label = '复制',
+  label = i18n.t('copy'),
   className,
 }: {
   value: string
   label?: string
   className?: string
 }) {
+  const { t } = useTranslation()
+
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState(false)
   async function copy() {
@@ -351,8 +363,10 @@ export function CopyButton({
       type="button"
       size="icon-sm"
       variant="ghost"
-      aria-label={error ? '复制失败，点击重试' : copied ? '已复制' : label}
-      title={error ? '复制失败，点击重试' : copied ? '已复制' : label}
+      aria-label={
+        error ? t('copyFailedClickToRetry') : copied ? t('copied') : label
+      }
+      title={error ? t('copyFailedClickToRetry') : copied ? t('copied') : label}
       className={cn(error && 'text-destructive', className)}
       disabled={!value}
       onClick={copy}
@@ -378,6 +392,8 @@ export function ConfirmButton({
   children: ReactNode
   destructive?: boolean
 }) {
+  const { t } = useTranslation()
+
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
@@ -385,11 +401,11 @@ export function ConfirmButton({
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>
-            {description ?? '此操作无法撤销。'}
+            {description ?? t('thisCannotBeUndone')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>取消</AlertDialogCancel>
+          <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
           <AlertDialogAction
             className={cn(
               destructive &&
@@ -398,7 +414,8 @@ export function ConfirmButton({
             disabled={pending}
             onClick={onConfirm}
           >
-            {pending && <Loader2 className="animate-spin" />}确认
+            {pending && <Loader2 className="animate-spin" />}
+            {t('confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

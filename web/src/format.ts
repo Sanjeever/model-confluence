@@ -1,5 +1,7 @@
+import i18n from './i18n'
+
 export function formatCount(value: number | null | undefined): string {
-  return value == null ? '—' : value.toLocaleString()
+  return value == null ? '—' : value.toLocaleString(i18n.language)
 }
 
 export function formatPercent(value: number | null | undefined): string {

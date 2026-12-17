@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -28,6 +29,8 @@ export default function CompatibilityChecks({
 }: {
   model: VirtualModel
 }) {
+  const { t } = useTranslation()
+
   const client = useQueryClient()
   const [candidate, setCandidate] = useState('0')
   const [protocol, setProtocol] = useState('chat_completions')
@@ -58,16 +61,16 @@ export default function CompatibilityChecks({
   return (
     <details className="border-t pt-3">
       <summary className="w-fit cursor-pointer text-sm font-medium">
-        兼容性验证
+        {t('compatibilityChecks')}
       </summary>
       <div className="mt-4 space-y-3">
         <fieldset disabled={run.isPending} className="flex flex-wrap gap-3">
           <NativeSelect
-            aria-label="测试候选"
+            aria-label={t('candidateToTest')}
             value={candidate}
             onChange={(e) => setCandidate(e.target.value)}
           >
-            <option value="0">按虚拟模型路由</option>
+            <option value="0">{t('useVirtualModelRouting')}</option>
             {model.candidates.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.position + 1}. {c.provider_name} / {c.upstream_model}
@@ -75,7 +78,7 @@ export default function CompatibilityChecks({
             ))}
           </NativeSelect>
           <NativeSelect
-            aria-label="测试入站协议"
+            aria-label={t('inboundProtocolToTest')}
             value={protocol}
             onChange={(e) => setProtocol(e.target.value)}
           >
@@ -84,11 +87,11 @@ export default function CompatibilityChecks({
             ))}
           </NativeSelect>
           <NativeSelect
-            aria-label="测试上游协议"
+            aria-label={t('upstreamProtocolToTest')}
             value={upstream}
             onChange={(e) => setUpstream(e.target.value)}
           >
-            <option value="">按协议优先级</option>
+            <option value="">{t('useProtocolPriority')}</option>
             {['chat_completions', 'responses', 'messages', 'antigravity'].map(
               (p) => (
                 <option key={p}>{p}</option>
@@ -96,13 +99,15 @@ export default function CompatibilityChecks({
             )}
           </NativeSelect>
           <NativeSelect
-            aria-label="测试场景"
+            aria-label={t('testScenario')}
             value={scenario}
             onChange={(e) => setScenario(e.target.value)}
           >
-            <option value="text">文本</option>
-            <option value="tool">工具连续两轮</option>
-            <option value="parallel">并行工具连续两轮</option>
+            <option value="text">{t('text')}</option>
+            <option value="tool">{t('twoRoundsOfToolCalls')}</option>
+            <option value="parallel">
+              {t('twoRoundsOfParallelToolCalls')}
+            </option>
           </NativeSelect>
           <Label className="flex items-center gap-2">
             <Switch checked={stream} onCheckedChange={setStream} />
@@ -115,10 +120,10 @@ export default function CompatibilityChecks({
             disabled={run.isPending}
             onClick={() => run.mutate()}
           >
-            {run.isPending ? '验证中…' : '发送验证请求'}
+            {run.isPending ? t('checking') : t('runCheck')}
           </Button>
           <span className="text-xs text-muted-foreground">
-            真实调用上游，工具场景发送三次请求，最长两分钟。
+            {t('sendsLiveRequestsToTheUpstream')}
           </span>
         </div>
         <ErrorNotice error={run.error ?? checks.error} />
@@ -131,7 +136,7 @@ export default function CompatibilityChecks({
               <span
                 className={c.passed ? 'text-foreground' : 'text-destructive'}
               >
-                {c.passed ? '通过' : c.message}
+                {c.passed ? t('passed') : c.message}
               </span>
               <span className="text-muted-foreground">
                 {displayDate(c.checked_at)}
@@ -142,8 +147,8 @@ export default function CompatibilityChecks({
               {c.provider || '—'} / {c.upstream_model || '—'} ·{' '}
               {c.actual_protocol || '—'}
               {c.candidate_id
-                ? ` · 指定候选 ${c.candidate_id}`
-                : ' · 虚拟模型路由'}
+                ? t('selectedCandidate', { id: c.candidate_id })
+                : t('virtualRouting')}
             </div>
             <div className="flex flex-wrap gap-3">
               {c.request_ids.map((id) => (

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import {
   useMutation,
@@ -37,6 +38,8 @@ import { useCatalogFilters } from '@/hooks/use-catalog-filters'
 
 type KeyForm = { name: string; expires_at: string }
 export default function AccessKeysPage() {
+  const { t } = useTranslation()
+
   const filters = useCatalogFilters()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<AccessKey | null>(null)
@@ -115,14 +118,14 @@ export default function AccessKeysPage() {
   const columns: ColumnDef<AccessKey>[] = [
     {
       accessorKey: 'name',
-      header: '名称',
+      header: t('name'),
       cell: ({ row }) => (
         <span className="font-medium">{row.original.name}</span>
       ),
     },
     {
       accessorKey: 'secret',
-      header: '密钥',
+      header: t('keyLabel'),
       size: 320,
       cell: ({ row }) => (
         <div className="flex max-w-80 items-center gap-1">
@@ -131,42 +134,42 @@ export default function AccessKeysPage() {
           </code>
           <CopyButton
             value={row.original.secret ?? ''}
-            label={`复制 ${row.original.name} 密钥`}
+            label={t('copyKeyForName', { name: row.original.name })}
           />
         </div>
       ),
     },
     {
       accessorKey: 'last_used_at',
-      header: '最后使用',
+      header: t('lastUsed'),
       size: 165,
       cell: ({ row }) => (
         <span className="text-xs tabular-nums text-muted-foreground">
           {row.original.last_used_at
             ? displayDate(row.original.last_used_at)
-            : '从未使用'}
+            : t('neverUsed')}
         </span>
       ),
     },
     {
       accessorKey: 'expires_at',
-      header: '过期时间',
+      header: t('expires'),
       size: 165,
       cell: ({ row }) => (
         <span className="text-xs tabular-nums">
           {row.original.expires_at
             ? displayDate(row.original.expires_at)
-            : '永不过期'}
+            : t('neverExpires')}
         </span>
       ),
     },
     {
       accessorKey: 'enabled',
-      header: '启用',
+      header: t('enable'),
       size: 75,
       cell: ({ row }) => (
         <Switch
-          aria-label={`启用 ${row.original.name}`}
+          aria-label={t('enableName', { name: row.original.name })}
           checked={row.original.enabled}
           disabled={
             toggle.isPending && toggle.variables?.id === row.original.id
@@ -186,14 +189,14 @@ export default function AccessKeysPage() {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`编辑 ${row.original.name}`}
+            aria-label={t('editName', { name: row.original.name })}
             onClick={() => edit(row.original)}
           >
             <Pencil />
           </Button>
           <ConfirmButton
-            title="删除访问密钥？"
-            description="已产生历史记录的密钥将转为归档。"
+            title={t('deleteAccessKey')}
+            description={t('keysWithRequestHistoryWillBe')}
             pending={remove.isPending}
             onConfirm={() => remove.mutate(row.original.id)}
           >
@@ -201,7 +204,7 @@ export default function AccessKeysPage() {
               variant="ghost"
               size="icon-sm"
               className="text-muted-foreground hover:text-destructive"
-              aria-label={`删除 ${row.original.name}`}
+              aria-label={t('deleteName', { name: row.original.name })}
             >
               <Trash2 />
             </Button>
@@ -212,25 +215,25 @@ export default function AccessKeysPage() {
   ]
   return (
     <>
-      <PageHeader title="访问密钥">
+      <PageHeader title={t('accessKeys')}>
         <Button onClick={() => edit(null)}>
           <Plus />
-          创建密钥
+          {t('createKey')}
         </Button>
       </PageHeader>
       <div className="filter-bar">
         <SearchField
           key={filters.name}
           value={filters.name}
-          placeholder="搜索名称"
+          placeholder={t('searchByName')}
           onChange={(name) => filters.update({ name })}
         />
         <FilterSelect
           value={filters.enabled}
-          placeholder="状态"
+          placeholder={t('status')}
           options={[
-            { value: 'true', label: '已启用' },
-            { value: 'false', label: '已停用' },
+            { value: 'true', label: t('enabled') },
+            { value: 'false', label: t('disabled') },
           ]}
           onChange={(enabled) => filters.update({ enabled })}
         />
@@ -248,8 +251,8 @@ export default function AccessKeysPage() {
         onPaginationChange={filters.onPaginationChange}
         empty={
           filters.name || filters.enabled
-            ? '没有匹配的访问密钥'
-            : '暂无访问密钥'
+            ? t('noMatchingAccessKeys')
+            : t('noAccessKeys')
         }
         minWidth={1000}
       />
@@ -262,10 +265,10 @@ export default function AccessKeysPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {editing ? '编辑访问密钥' : '创建访问密钥'}
+              {editing ? t('editAccessKey') : t('createAccessKey')}
             </DialogTitle>
             <DialogDescription className="sr-only">
-              设置密钥名称及可选过期时间
+              {t('setAKeyNameAndOptional')}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -274,19 +277,20 @@ export default function AccessKeysPage() {
             onSubmit={form.handleSubmit((values) => save.mutate(values))}
           >
             <div className="field">
-              <Label htmlFor="key-name">名称</Label>
+              <Label htmlFor="key-name">{t('name')}</Label>
               <Input
                 id="key-name"
                 autoFocus
-                {...form.register('name', { required: '请输入名称' })}
+                {...form.register('name', { required: 'enterAName' })}
                 aria-invalid={!!form.formState.errors.name}
               />
               <p className="field__error">
-                {form.formState.errors.name?.message}
+                {form.formState.errors.name?.message &&
+                  t(form.formState.errors.name?.message)}
               </p>
             </div>
             <div className="field">
-              <Label htmlFor="key-expiry">过期时间（可选）</Label>
+              <Label htmlFor="key-expiry">{t('expirationOptional')}</Label>
               <Input
                 id="key-expiry"
                 type="datetime-local"
@@ -302,7 +306,7 @@ export default function AccessKeysPage() {
               onClick={() => setOpen(false)}
               disabled={save.isPending}
             >
-              取消
+              {t('cancel')}
             </Button>
             <Button
               type="submit"
@@ -310,7 +314,7 @@ export default function AccessKeysPage() {
               disabled={save.isPending}
             >
               {save.isPending && <Loader2 className="animate-spin" />}
-              {editing ? '保存' : '创建密钥'}
+              {editing ? t('save') : t('createKey')}
             </Button>
           </DialogFooter>
         </DialogContent>

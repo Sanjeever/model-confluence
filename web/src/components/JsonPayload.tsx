@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { useMemo, useState } from 'react'
 import { JsonView, collapseAllNested } from 'react-json-view-lite'
 import { CopyButton } from './console'
@@ -19,11 +21,20 @@ const jsonStyles = {
   collapseIcon: 'json-tree__expander json-tree__expander--expanded',
   expandIcon: 'json-tree__expander json-tree__expander--collapsed',
   collapsedContent: 'json-tree__placeholder',
-  ariaLables: { collapseJson: '折叠 JSON 节点', expandJson: '展开 JSON 节点' },
+  ariaLables: {
+    get collapseJson() {
+      return i18n.t('collapseJsonNode')
+    },
+    get expandJson() {
+      return i18n.t('expandJsonNode')
+    },
+  },
   stringifyStringValues: true,
 }
 
 export default function JsonPayload({ value }: { value: string }) {
+  const { t } = useTranslation()
+
   const [mode, setMode] = useState('tree')
   const parsed = useMemo(() => parseJSON(value), [value])
   const formatted = useMemo(() => {
@@ -40,20 +51,20 @@ export default function JsonPayload({ value }: { value: string }) {
           <Tabs value={mode} onValueChange={setMode}>
             <TabsList className="h-7">
               <TabsTrigger value="tree" className="text-xs">
-                树形
+                {t('tree')}
               </TabsTrigger>
               <TabsTrigger value="formatted" className="text-xs">
-                格式化
+                {t('formatted')}
               </TabsTrigger>
               <TabsTrigger value="raw" className="text-xs">
-                原文
+                {t('raw')}
               </TabsTrigger>
             </TabsList>
           </Tabs>
         ) : (
-          <span className="text-xs text-muted-foreground">原文</span>
+          <span className="text-xs text-muted-foreground">{t('raw')}</span>
         )}
-        <CopyButton value={value} label="复制内容" />
+        <CopyButton value={value} label={t('copyContent')} />
       </div>
       <div className="max-h-[60dvh] overflow-auto p-4 font-mono text-xs leading-5">
         {parsed && mode === 'tree' ? (

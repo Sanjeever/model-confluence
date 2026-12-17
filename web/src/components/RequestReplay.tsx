@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -8,6 +9,8 @@ import { Label } from './ui/label'
 import { ErrorNotice } from './console'
 
 export default function RequestReplay({ detail }: { detail: RequestDetail }) {
+  const { t } = useTranslation()
+
   const client = useQueryClient()
   const [body, setBody] = useState(() => {
     try {
@@ -27,10 +30,12 @@ export default function RequestReplay({ detail }: { detail: RequestDetail }) {
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">
-        通过当前配置和凭据重新发送，沿用原访问密钥身份。将产生新的上游调用和请求记录，最长两分钟。
+        {t('replayUsesCurrentSettingsAndCredentials')}
       </p>
       <div className="field">
-        <Label htmlFor="replay-body">{detail.inbound_protocol} 请求正文</Label>
+        <Label htmlFor="replay-body">
+          {detail.inbound_protocol} {t('requestBody')}
+        </Label>
         <Textarea
           id="replay-body"
           rows={20}
@@ -53,7 +58,7 @@ export default function RequestReplay({ detail }: { detail: RequestDetail }) {
         }
         onClick={() => run.mutate()}
       >
-        {run.isPending ? '发送中…' : '发送调试请求'}
+        {run.isPending ? t('sending') : t('sendReplay')}
       </Button>
       {run.data && (
         <div className="text-xs">

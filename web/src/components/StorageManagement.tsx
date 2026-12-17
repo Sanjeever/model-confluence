@@ -1,3 +1,5 @@
+import i18n from '@/i18n'
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api'
@@ -38,21 +40,23 @@ type Stats = {
   last_cleanup: Cleanup | null
 }
 const bytes = (value: number) =>
-  `${(value / 1024 / 1024).toLocaleString('zh-CN', { maximumFractionDigits: 2 })} MiB`
+  `${(value / 1024 / 1024).toLocaleString(i18n.language, { maximumFractionDigits: 2 })} MiB`
 
 export default function StorageManagement() {
+  const { t } = useTranslation()
+
   const [open, setOpen] = useState(false)
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}>
-        存储管理
+        {t('storage')}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>存储管理</DialogTitle>
+            <DialogTitle>{t('storage')}</DialogTitle>
             <DialogDescription className="sr-only">
-              查看空间和日志保留策略，按时间范围清理已结束请求。
+              {t('inspectStorageAndRetentionSettingsAnd')}
             </DialogDescription>
           </DialogHeader>
           {open && <StorageContent />}
@@ -63,6 +67,8 @@ export default function StorageManagement() {
 }
 
 function StorageContent() {
+  const { t } = useTranslation()
+
   const client = useQueryClient()
   const [range, setRange] = useState<DateRangeValue>(todayRange)
   const [mode, setMode] = useState('prune')
@@ -102,24 +108,29 @@ function StorageContent() {
         <>
           <MetaGrid
             items={[
-              { label: '数据库文件', value: bytes(stats.data.database_bytes) },
-              { label: 'WAL 文件', value: bytes(stats.data.wal_bytes) },
-              { label: '可复用空间', value: bytes(stats.data.reusable_bytes) },
               {
-                label: '请求记录',
-                value: stats.data.request_count.toLocaleString(),
+                label: t('databaseFile'),
+                value: bytes(stats.data.database_bytes),
+              },
+              { label: t('walFile'), value: bytes(stats.data.wal_bytes) },
+              {
+                label: t('reusableSpace'),
+                value: bytes(stats.data.reusable_bytes),
               },
               {
-                label: '载荷保留期',
+                label: t('requests'),
+                value: stats.data.request_count.toLocaleString(i18n.language),
+              },
+              {
+                label: t('payloadRetention'),
                 value: stats.data.retention_days
-                  ? `${stats.data.retention_days} 天`
-                  : '永久保留',
+                  ? t('retentionDays', { days: stats.data.retention_days })
+                  : t('keepForever'),
               },
             ]}
           />
           <p className="text-xs text-muted-foreground">
-            清理后空间供 SQLite 复用，文件通常不会立即缩小。Antigravity
-            工具历史独立保留。
+            {t('sqliteReusesFreedSpaceFilesUsually')}
           </p>
         </>
       )}
@@ -136,15 +147,15 @@ function StorageContent() {
             }}
           />
           <NativeSelect
-            aria-label="清理方式"
+            aria-label={t('cleanupAction')}
             value={mode}
             onChange={(e) => {
               setMode(e.target.value)
               cleanup.reset()
             }}
           >
-            <option value="prune">清空载荷，保留统计</option>
-            <option value="delete">删除记录与上游尝试</option>
+            <option value="prune">{t('clearPayloadsAndKeepStatistics')}</option>
+            <option value="delete">{t('deleteRecordsAndAttempts')}</option>
           </NativeSelect>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -153,26 +164,31 @@ function StorageContent() {
             disabled={preview.isFetching || cleanup.isPending}
             onClick={() => preview.refetch()}
           >
-            预览范围
+            {t('previewRange')}
           </Button>
           {preview.data && (
             <span className="text-xs text-muted-foreground">
-              当前匹配 {preview.data.count.toLocaleString()} 条已结束请求
+              {t('matches', {
+                amount: preview.data.count.toLocaleString(i18n.language),
+              })}
             </span>
           )}
           {preview.data && preview.data.count > 0 && (
             <ConfirmButton
               title={
                 mode === 'delete'
-                  ? '永久删除此时间范围内的记录？'
-                  : '清空此时间范围内的载荷？'
+                  ? t('permanentlyDeleteRecordsInThisRange')
+                  : t('clearPayloadsInThisRange')
               }
-              description={`${range[0]} 至 ${range[1]}。进行中请求保留，此操作无法撤销。`}
+              description={t('confirmCleanupRange', {
+                from: range[0],
+                to: range[1],
+              })}
               pending={cleanup.isPending}
               onConfirm={() => cleanup.mutate()}
             >
               <Button variant="destructive" disabled={cleanup.isPending}>
-                执行清理
+                {t('runCleanup')}
               </Button>
             </ConfirmButton>
           )}
@@ -180,14 +196,22 @@ function StorageContent() {
       </fieldset>
       {stats.data?.last_cleanup && (
         <div className="space-y-1 border-t pt-3 text-xs text-muted-foreground">
-          <p>最近清理 · {displayDate(stats.data.last_cleanup.finished_at)}</p>
+          <p>
+            {t('lastCleanup')}{' '}
+            {displayDate(stats.data.last_cleanup.finished_at)}
+          </p>
           <p>
             {stats.data.last_cleanup.mode === 'delete'
-              ? '删除记录'
+              ? t('deleteRecords')
               : stats.data.last_cleanup.mode === 'retention'
-                ? '保留期清理'
-                : '清空载荷'}{' '}
-            · {stats.data.last_cleanup.count.toLocaleString()} 条
+                ? t('retentionCleanup')
+                : t('clearPayloads')}{' '}
+            ·{' '}
+            {t('records', {
+              amount: stats.data.last_cleanup.count.toLocaleString(
+                i18n.language,
+              ),
+            })}
           </p>
           {stats.data.last_cleanup.error && (
             <p role="alert" className="text-destructive">

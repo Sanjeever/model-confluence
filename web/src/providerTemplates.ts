@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 export const providerTemplates: Array<{
   name: string
   chat_completions: string
@@ -5,34 +6,44 @@ export const providerTemplates: Array<{
   messages: string
 }> = [
   {
-    name: '火山方舟 Agent Plan',
+    get name() {
+      return i18n.t('volcengineArkAgentPlan')
+    },
     chat_completions:
       'https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions',
     responses: 'https://ark.cn-beijing.volces.com/api/plan/v3/responses',
     messages: 'https://ark.cn-beijing.volces.com/api/plan/v1/messages',
   },
   {
-    name: '火山方舟 Coding Plan',
+    get name() {
+      return i18n.t('volcengineArkCodingPlan')
+    },
     chat_completions:
       'https://ark.cn-beijing.volces.com/api/coding/v3/chat/completions',
     responses: 'https://ark.cn-beijing.volces.com/api/coding/v3/responses',
     messages: 'https://ark.cn-beijing.volces.com/api/coding/v1/messages',
   },
   {
-    name: '腾讯云 TokenHub 中国大陆',
+    get name() {
+      return i18n.t('tencentCloudTokenhubMainlandChina')
+    },
     chat_completions: 'https://tokenhub.tencentmaas.com/v1/chat/completions',
     responses: 'https://tokenhub.tencentmaas.com/v1/responses',
     messages: 'https://tokenhub.tencentmaas.com/v1/messages',
   },
   {
-    name: '腾讯云 TokenHub 全球',
+    get name() {
+      return i18n.t('tencentCloudTokenhubGlobal')
+    },
     chat_completions:
       'https://tokenhub-intl.tencentmaas.com/v1/chat/completions',
     responses: 'https://tokenhub-intl.tencentmaas.com/v1/responses',
     messages: 'https://tokenhub-intl.tencentmaas.com/v1/messages',
   },
   {
-    name: '腾讯云 Token Plan',
+    get name() {
+      return i18n.t('tencentCloudTokenPlan')
+    },
     chat_completions:
       'https://tokenhub.tencentmaas.com/plan/v3/chat/completions',
     responses: 'https://tokenhub.tencentmaas.com/plan/v3/responses',
@@ -45,7 +56,9 @@ export const providerTemplates: Array<{
     messages: 'https://api.deepseek.com/anthropic/v1/messages',
   },
   {
-    name: '百炼按量计费',
+    get name() {
+      return i18n.t('alibabaCloudModelStudioPayAs')
+    },
     chat_completions:
       'https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions',
     responses:
@@ -54,7 +67,9 @@ export const providerTemplates: Array<{
       'https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/apps/anthropic/v1/messages',
   },
   {
-    name: '百炼 Token Plan',
+    get name() {
+      return i18n.t('alibabaCloudModelStudioTokenPlan')
+    },
     chat_completions:
       'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions',
     responses:
@@ -63,7 +78,9 @@ export const providerTemplates: Array<{
       'https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic/v1/messages',
   },
   {
-    name: '百炼 Coding Plan',
+    get name() {
+      return i18n.t('alibabaCloudModelStudioCodingPlan')
+    },
     chat_completions:
       'https://coding.dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
     responses:
@@ -72,14 +89,18 @@ export const providerTemplates: Array<{
       'https://coding.dashscope.aliyuncs.com/apps/anthropic/v1/messages',
   },
   {
-    name: '千问 AI 平台按量计费',
+    get name() {
+      return i18n.t('qwenAiPayAsYouGo')
+    },
     chat_completions:
       'https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions',
     responses: 'https://maas.qianwenaiapi.com/compatible-mode/v1/responses',
     messages: 'https://maas.qianwenaiapi.com/apps/anthropic/v1/messages',
   },
   {
-    name: '千问 AI 平台 Token Plan',
+    get name() {
+      return i18n.t('qwenAiTokenPlan')
+    },
     chat_completions:
       'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1/chat/completions',
     responses:
@@ -100,13 +121,17 @@ export const providerTemplates: Array<{
     messages: '',
   },
   {
-    name: 'SiliconFlow 国际站',
+    get name() {
+      return i18n.t('siliconflowGlobal')
+    },
     chat_completions: 'https://api.siliconflow.com/v1/chat/completions',
     responses: '',
     messages: 'https://api.siliconflow.com/v1/messages',
   },
   {
-    name: 'SiliconFlow 国内站',
+    get name() {
+      return i18n.t('siliconflowChina')
+    },
     chat_completions: 'https://api.siliconflow.cn/v1/chat/completions',
     responses: '',
     messages: 'https://api.siliconflow.cn/v1/messages',
@@ -119,13 +144,17 @@ export const providerTemplates: Array<{
     messages: 'https://note3-prev-api.askdiandian.com/v1/messages',
   },
   {
-    name: 'TeamoRouter 国际站',
+    get name() {
+      return i18n.t('teamorouterGlobal')
+    },
     chat_completions: 'https://api.teamorouter.com/v1/chat/completions',
     responses: 'https://api.teamorouter.com/v1/responses',
     messages: 'https://api.teamorouter.com/v1/messages',
   },
   {
-    name: 'TeamoRouter 国内站',
+    get name() {
+      return i18n.t('teamorouterChina')
+    },
     chat_completions: 'https://api.teamorouter.cn/v1/chat/completions',
     responses: 'https://api.teamorouter.cn/v1/responses',
     messages: 'https://api.teamorouter.cn/v1/messages',

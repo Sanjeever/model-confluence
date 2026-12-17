@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useEffect, useRef } from 'react'
 import { useBlocker } from 'react-router-dom'
 import {
@@ -12,6 +13,8 @@ import {
 } from '@/components/ui/alert-dialog'
 
 export function useUnsavedChanges(dirty: boolean) {
+  const { t } = useTranslation()
+
   const allowed = useRef(false)
   const blocker = useBlocker(() => dirty && !allowed.current)
   useEffect(() => {
@@ -38,17 +41,17 @@ export function useUnsavedChanges(dirty: boolean) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>放弃未保存的修改？</AlertDialogTitle>
+            <AlertDialogTitle>{t('discardUnsavedChanges')}</AlertDialogTitle>
             <AlertDialogDescription>
-              离开后，本次修改将丢失。
+              {t('leavingWillDiscardYourChanges')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>继续编辑</AlertDialogCancel>
+            <AlertDialogCancel>{t('keepEditing')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => blocker.state === 'blocked' && blocker.proceed()}
             >
-              放弃修改
+              {t('discardChanges')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

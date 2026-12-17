@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LogIn, Loader2, ExternalLink } from 'lucide-react'
@@ -44,6 +45,8 @@ export default function OAuthLoginButton({
   provider: Provider
   keyID?: number
 }) {
+  const { t } = useTranslation()
+
   const [open, setOpen] = useState(false)
   const [login, setLogin] = useState<LoginStatus | null>(null)
   const [callbackURL, setCallbackURL] = useState('')
@@ -54,7 +57,7 @@ export default function OAuthLoginButton({
     void api(loginPath(value.provider_id, value.id), {
       method: 'DELETE',
     }).catch((error: Error) =>
-      console.error('取消 OAuth 登录失败', error.message),
+      console.error(t('cancelLoginFailed'), error.message),
     )
   }
 
@@ -158,7 +161,7 @@ export default function OAuthLoginButton({
     <>
       <Button variant="outline" onClick={begin}>
         <LogIn />
-        {keyID ? '重新登录' : '登录添加账号'}
+        {keyID ? t('reauthenticate') : t('addAccountViaLogin')}
       </Button>
       <Dialog
         open={open}
@@ -174,18 +177,18 @@ export default function OAuthLoginButton({
           <DialogHeader>
             <DialogTitle>
               {provider.kind === 'codex_oauth'
-                ? '登录 Codex'
-                : '登录 Antigravity'}
+                ? t('signInToCodex')
+                : t('signInToAntigravity')}
             </DialogTitle>
             <DialogDescription className="sr-only">
-              打开授权页并完成账号授权
+              {t('openTheAuthorizationPageAndAuthorize')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             {start.isPending && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" />
-                正在创建登录…
+                {t('startingSignIn')}
               </div>
             )}
             {current && isActive(current.status) && (
@@ -198,7 +201,7 @@ export default function OAuthLoginButton({
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        打开授权页
+                        {t('openAuthorizationPage')}
                         <ExternalLink />
                       </a>
                     </Button>
@@ -210,22 +213,25 @@ export default function OAuthLoginButton({
                     aria-live="polite"
                   >
                     {current.status === 'exchanging'
-                      ? '正在保存账号…'
-                      : '等待授权'}
+                      ? t('savingAccount')
+                      : t('waitingForAuthorization')}
                   </span>
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {new Date(current.expires_at).toLocaleTimeString()} 前完成授权
+                  {t('completeAuthorizationBy', {
+                    time: new Date(current.expires_at).toLocaleTimeString(
+                      document.documentElement.lang,
+                    ),
+                  })}
                 </div>
                 {current.status === 'pending' && (
                   <div>
                     <p className="mb-3 text-xs leading-5 text-muted-foreground">
-                      授权后若浏览器无法连接，将地址栏中的完整回调 URL
-                      粘贴到这里。
+                      {t('ifYourBrowserCannotConnectAfter')}
                     </p>
                     <div className="field mb-3">
                       <Label htmlFor={`oauth-callback-${current.id}`}>
-                        完整回调 URL
+                        {t('fullCallbackUrl')}
                       </Label>
                       <Textarea
                         id={`oauth-callback-${current.id}`}
@@ -252,7 +258,7 @@ export default function OAuthLoginButton({
                       disabled={!callbackURL.trim() || submit.isPending}
                     >
                       {submit.isPending && <Loader2 className="animate-spin" />}
-                      提交回调
+                      {t('submitCallback')}
                     </Button>
                   </div>
                 )}
@@ -265,7 +271,7 @@ export default function OAuthLoginButton({
                 variant="outline"
                 onClick={() => status.refetch()}
               >
-                重新查询
+                {t('checkAgain')}
               </Button>
             )}
           </div>
@@ -276,7 +282,9 @@ export default function OAuthLoginButton({
               onClick={() => close.mutate()}
             >
               {close.isPending && <Loader2 className="animate-spin" />}
-              {current && isActive(current.status) ? '取消登录' : '关闭'}
+              {current && isActive(current.status)
+                ? t('cancelSignIn')
+                : t('close')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Controller, useFieldArray, useForm } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -55,6 +56,8 @@ export default function ProviderEditorPage() {
 }
 
 function ProviderEditor({ provider }: { provider?: Provider }) {
+  const { t } = useTranslation()
+
   const location = useLocation()
   const navigate = useNavigate()
   const client = useQueryClient()
@@ -167,17 +170,17 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
       {guard.dialog}
       <div className="sticky -top-6 z-20 -mx-1 bg-background px-1 pt-1 pb-2">
         <PageHeader
-          title={provider ? provider.name : '新增供应商'}
+          title={provider ? provider.name : t('addProvider')}
           back={
             <Button variant="ghost" size="icon-sm" asChild>
-              <Link to={returnTo} aria-label="返回供应商">
+              <Link to={returnTo} aria-label={t('backToProviders')}>
                 <ArrowLeft />
               </Link>
             </Button>
           }
         >
           <Button variant="outline" asChild>
-            <Link to={returnTo}>取消</Link>
+            <Link to={returnTo}>{t('cancel')}</Link>
           </Button>
           <Button
             type="submit"
@@ -185,7 +188,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
             disabled={save.isPending}
           >
             {save.isPending && <Loader2 className="animate-spin" />}
-            {!provider && oauth ? '创建并添加账号' : '保存'}
+            {!provider && oauth ? t('createAndAddAccount') : t('save')}
           </Button>
         </PageHeader>
       </div>
@@ -197,10 +200,10 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
       >
         <fieldset disabled={save.isPending}>
           <section className="editor-section">
-            <h2 className="section-heading">基础信息</h2>
+            <h2 className="section-heading">{t('basicSettings')}</h2>
             <div className="grid gap-5 sm:max-w-2xl sm:grid-cols-2">
               <div className="field">
-                <Label htmlFor="provider-kind">供应商类型</Label>
+                <Label htmlFor="provider-kind">{t('providerType')}</Label>
                 <NativeSelect
                   id="provider-kind"
                   className="w-full"
@@ -214,25 +217,30 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                     Codex OAuth
                   </NativeSelectOption>
                   <NativeSelectOption value="antigravity_oauth">
-                    Antigravity OAuth（实验性）
+                    {t('antigravityOauthExperimental')}
                   </NativeSelectOption>
                 </NativeSelect>
               </div>
               <div className="field">
-                <Label htmlFor="provider-name">供应商名称</Label>
+                <Label htmlFor="provider-name">{t('providerName')}</Label>
                 <Input
                   id="provider-name"
-                  {...form.register('name', { required: '请输入供应商名称' })}
+                  {...form.register('name', {
+                    required: 'enterAProviderName',
+                  })}
                   aria-invalid={!!form.formState.errors.name}
                 />
                 <p className="field__error">
-                  {form.formState.errors.name?.message}
+                  {form.formState.errors.name?.message &&
+                    t(form.formState.errors.name?.message)}
                 </p>
               </div>
               {!oauth && (
                 <>
                   <div className="field">
-                    <Label htmlFor="provider-auth">上游鉴权</Label>
+                    <Label htmlFor="provider-auth">
+                      {t('upstreamAuthentication')}
+                    </Label>
                     <NativeSelect
                       id="provider-auth"
                       className="w-full"
@@ -245,22 +253,25 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                         x-api-key
                       </NativeSelectOption>
                       <NativeSelectOption value="custom">
-                        自定义请求头
+                        {t('customHeader')}
                       </NativeSelectOption>
                     </NativeSelect>
                   </div>
                   {authType === 'custom' && (
                     <div className="field">
-                      <Label htmlFor="provider-auth-header">自定义鉴权头</Label>
+                      <Label htmlFor="provider-auth-header">
+                        {t('customAuthHeader')}
+                      </Label>
                       <Input
                         id="provider-auth-header"
                         {...form.register('auth_header', {
-                          required: '请输入鉴权头名称',
+                          required: 'enterTheAuthHeaderName',
                         })}
                         aria-invalid={!!form.formState.errors.auth_header}
                       />
                       <p className="field__error">
-                        {form.formState.errors.auth_header?.message}
+                        {form.formState.errors.auth_header?.message &&
+                          t(form.formState.errors.auth_header?.message)}
                       </p>
                     </div>
                   )}
@@ -272,13 +283,17 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
             <>
               <section className="editor-section">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-sm font-semibold">协议端点</h2>
+                  <h2 className="text-sm font-semibold">
+                    {t('protocolEndpoints')}
+                  </h2>
                   <NativeSelect
-                    aria-label="应用供应商模板"
+                    aria-label={t('applyProviderTemplate')}
                     value=""
                     onChange={(event) => template(event.target.value)}
                   >
-                    <NativeSelectOption value="">应用模板</NativeSelectOption>
+                    <NativeSelectOption value="">
+                      {t('applyTemplate')}
+                    </NativeSelectOption>
                     {providerTemplates.map((item, index) => (
                       <NativeSelectOption
                         key={item.name}
@@ -303,7 +318,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                       </Label>
                       <Input
                         id={`endpoint-${item.name}`}
-                        placeholder="完整 URL"
+                        placeholder={t('fullUrl')}
                         className="font-mono text-xs"
                         {...form.register(item.name)}
                       />
@@ -313,7 +328,9 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
               </section>
               <section className="editor-section">
                 <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold">上游密钥池</h2>
+                  <h2 className="text-sm font-semibold">
+                    {t('upstreamKeyPool')}
+                  </h2>
                   <Button
                     variant="outline"
                     size="sm"
@@ -327,7 +344,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                     }
                   >
                     <Plus />
-                    添加密钥
+                    {t('addKey')}
                   </Button>
                 </div>
                 <div className="space-y-4">
@@ -341,7 +358,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                           htmlFor={`upstream-name-${index}`}
                           className="text-xs"
                         >
-                          备注
+                          {t('note')}
                         </Label>
                         <Input
                           id={`upstream-name-${index}`}
@@ -353,7 +370,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                           htmlFor={`upstream-secret-${index}`}
                           className="text-xs"
                         >
-                          密钥
+                          {t('keyLabel')}
                         </Label>
                         <div className="flex items-center gap-1">
                           <Input
@@ -362,7 +379,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                             className="font-mono text-xs"
                             {...form.register(`keys.${index}.secret`, {
                               validate: (value) =>
-                                !!field.id || !!value || '请输入密钥',
+                                !!field.id || !!value || 'enterAKey',
                             })}
                             aria-invalid={
                               !!form.formState.errors.keys?.[index]?.secret
@@ -370,11 +387,16 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                           />
                           <CopyButton
                             value={form.watch(`keys.${index}.secret`)}
-                            label="复制上游密钥"
+                            label={t('copyUpstreamKey')}
                           />
                         </div>
                         <p className="field__error">
-                          {form.formState.errors.keys?.[index]?.secret?.message}
+                          {form.formState.errors.keys?.[index]?.secret
+                            ?.message &&
+                            t(
+                              form.formState.errors.keys?.[index]?.secret
+                                ?.message,
+                            )}
                         </p>
                       </div>
                       <div className="field">
@@ -382,7 +404,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                           htmlFor={`upstream-expiry-${index}`}
                           className="text-xs"
                         >
-                          过期时间（可选）
+                          {t('expirationOptional')}
                         </Label>
                         <Input
                           id={`upstream-expiry-${index}`}
@@ -396,7 +418,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                           htmlFor={`upstream-enabled-${index}`}
                           className="text-xs"
                         >
-                          启用
+                          {t('enable')}
                         </Label>
                         <div className="flex h-8 items-center">
                           <Controller
@@ -418,7 +440,9 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                         className="mt-6 text-muted-foreground hover:text-destructive"
                         disabled={keys.fields.length === 1}
                         onClick={() => keys.remove(index)}
-                        aria-label={`移除密钥 ${index + 1}`}
+                        aria-label={t('removeKeyPosition', {
+                          position: index + 1,
+                        })}
                       >
                         <Trash2 />
                       </Button>
@@ -429,12 +453,12 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
               <section className="editor-section">
                 <details open={!!form.formState.errors.static_headers}>
                   <summary className="w-fit cursor-pointer text-sm font-semibold">
-                    高级设置
+                    {t('advancedSettings')}
                   </summary>
                   <div className="mt-5 grid gap-5 sm:grid-cols-2">
                     <div className="field">
                       <Label htmlFor="provider-quota-codes">
-                        额度耗尽错误码（一行一个）
+                        {t('quotaErrorCodesOnePerLine')}
                       </Label>
                       <Textarea
                         id="provider-quota-codes"
@@ -445,7 +469,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                     </div>
                     <div className="field">
                       <Label htmlFor="provider-static-headers">
-                        静态请求头（JSON 对象）
+                        {t('staticHeadersJsonObject')}
                       </Label>
                       <Textarea
                         id="provider-static-headers"
@@ -457,7 +481,8 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                         aria-invalid={!!form.formState.errors.static_headers}
                       />
                       <p className="field__error">
-                        {form.formState.errors.static_headers?.message}
+                        {form.formState.errors.static_headers?.message &&
+                          t(form.formState.errors.static_headers?.message)}
                       </p>
                     </div>
                   </div>
@@ -484,9 +509,9 @@ function validateStaticHeaders(value: string) {
         !Array.isArray(parsed) &&
         typeof parsed === 'object' &&
         Object.values(parsed).every((item) => typeof item === 'string')) ||
-      '静态请求头必须是字符串键值的 JSON 对象'
+      'staticHeadersMustBeAJson'
     )
   } catch {
-    return '静态请求头必须是合法 JSON 对象'
+    return 'staticHeadersMustBeAValid'
   }
 }

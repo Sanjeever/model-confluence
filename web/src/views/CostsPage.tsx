@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useMemo, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
@@ -18,6 +19,8 @@ import {
 import { Button } from '@/components/ui/button'
 
 export default function CostsPage() {
+  const { t } = useTranslation()
+
   const [range, setRange] = useState(() => todayRange(7))
   const [model, setModel] = useState('')
   const [from, to] = rangeBounds(range)
@@ -40,7 +43,7 @@ export default function CostsPage() {
     () => [
       {
         accessorKey: 'date',
-        header: '日期',
+        header: t('date'),
         size: 110,
         cell: ({ row }) => (
           <span className="text-xs tabular-nums">{row.original.date}</span>
@@ -48,7 +51,7 @@ export default function CostsPage() {
       },
       {
         accessorKey: 'virtual_model',
-        header: '虚拟模型',
+        header: t('virtualModel'),
         cell: ({ row }) => (
           <code
             className="block max-w-40 truncate text-xs"
@@ -60,7 +63,7 @@ export default function CostsPage() {
       },
       {
         id: 'upstream',
-        header: '真实模型 / 供应商',
+        header: t('upstreamModelProvider'),
         size: 180,
         cell: ({ row }) => (
           <div className="max-w-44">
@@ -78,19 +81,19 @@ export default function CostsPage() {
       },
       {
         accessorKey: 'request_count',
-        header: '请求数',
+        header: t('requestCount'),
         size: 75,
         meta: { align: 'right' },
         cell: ({ row }) => formatCount(row.original.request_count),
       },
       ...(
         [
-          { key: 'input_tokens', label: '输入' },
-          { key: 'cache_read_tokens', label: '缓存读' },
-          { key: 'cache_write_tokens', label: '缓存写' },
-          { key: 'output_tokens', label: '输出' },
-          { key: 'reasoning_tokens', label: '推理' },
-          { key: 'total_tokens', label: '总计' },
+          { key: 'input_tokens', label: t('input') },
+          { key: 'cache_read_tokens', label: t('cacheRead') },
+          { key: 'cache_write_tokens', label: t('cacheWrite') },
+          { key: 'output_tokens', label: t('output') },
+          { key: 'reasoning_tokens', label: t('reasoning') },
+          { key: 'total_tokens', label: t('tokenTotal') },
         ] as const
       ).map((item): ColumnDef<UsageGroup> => ({
         id: item.key,
@@ -105,7 +108,7 @@ export default function CostsPage() {
       })),
       {
         id: 'cache_share',
-        header: '缓存占比',
+        header: t('cacheRatio'),
         size: 85,
         meta: { align: 'right' },
         cell: ({ row }) =>
@@ -117,15 +120,15 @@ export default function CostsPage() {
           ),
       },
     ],
-    [],
+    [t],
   )
   return (
     <>
-      <PageHeader title="用量统计">
+      <PageHeader title={t('usage')}>
         <Button
           variant="outline"
           size="icon"
-          aria-label="刷新用量数据"
+          aria-label={t('refreshUsage')}
           disabled={usage.isFetching}
           onClick={() => usage.refetch()}
         >
@@ -136,7 +139,7 @@ export default function CostsPage() {
         <DateRangePicker value={range} onChange={setRange} />
         <FilterSelect
           value={model}
-          placeholder="虚拟模型"
+          placeholder={t('virtualModel')}
           onChange={setModel}
           searchable
           options={
@@ -148,29 +151,29 @@ export default function CostsPage() {
       <ErrorNotice error={models.error} retry={() => models.refetch()} />
       <div className="metric-strip">
         <MetricCard
-          label="请求数"
+          label={t('requestCount')}
           value={formatCount(summary?.request_count)}
           loading={usage.isPending}
         />
         <MetricCard
-          label="总 Token"
+          label={t('totalTokens')}
           value={formatCount(summary?.usage.total_tokens)}
           loading={usage.isPending}
         />
         <MetricCard
-          label="输入 Token"
+          label={t('inputTokens')}
           value={formatCount(summary?.usage.input_tokens)}
           loading={usage.isPending}
         />
         <MetricCard
-          label="输出 Token"
+          label={t('outputTokens')}
           value={formatCount(summary?.usage.output_tokens)}
           loading={usage.isPending}
         />
       </div>
       <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 border-b pb-5 text-xs">
         <div className="flex items-center gap-3">
-          <span className="text-muted-foreground">输入缓存占比</span>
+          <span className="text-muted-foreground">{t('cachedInputRatio')}</span>
           <span className="font-medium tabular-nums">
             {formatPercent(
               summary
@@ -182,11 +185,20 @@ export default function CostsPage() {
             )}
           </span>
         </div>
-        <CacheItem label="缓存读" value={summary?.usage.cache_read_tokens} />
-        <CacheItem label="缓存写" value={summary?.usage.cache_write_tokens} />
-        <CacheItem label="推理输出" value={summary?.usage.reasoning_tokens} />
         <CacheItem
-          label="非缓存输入"
+          label={t('cacheRead')}
+          value={summary?.usage.cache_read_tokens}
+        />
+        <CacheItem
+          label={t('cacheWrite')}
+          value={summary?.usage.cache_write_tokens}
+        />
+        <CacheItem
+          label={t('reasoningOutput')}
+          value={summary?.usage.reasoning_tokens}
+        />
+        <CacheItem
+          label={t('uncachedInput')}
           value={
             summary
               ? Math.max(
@@ -211,7 +223,7 @@ export default function CostsPage() {
         }
         loading={usage.isPending}
         fetching={usage.isFetching}
-        empty="所选条件暂无已完成的用量记录"
+        empty={t('noCompletedUsageRecordsMatchThese')}
         minWidth={1120}
       />
     </>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import {
   keepPreviousData,
   useMutation,
@@ -24,6 +25,8 @@ import { Switch } from '@/components/ui/switch'
 import { useCatalogFilters } from '@/hooks/use-catalog-filters'
 
 export default function ProvidersPage() {
+  const { t } = useTranslation()
+
   const filters = useCatalogFilters()
   const client = useQueryClient()
   const location = useLocation()
@@ -70,7 +73,7 @@ export default function ProvidersPage() {
   const columns: ColumnDef<Provider>[] = [
     {
       accessorKey: 'name',
-      header: '供应商',
+      header: t('providers'),
       cell: ({ row }) => (
         <Link className="text-link font-medium" to={editor(row.original.id)}>
           {row.original.name}
@@ -79,14 +82,14 @@ export default function ProvidersPage() {
     },
     {
       accessorKey: 'auth_type',
-      header: '鉴权',
+      header: t('authentication'),
       size: 170,
       cell: ({ row }) => (
         <span className="text-xs text-muted-foreground">
           {row.original.kind === 'codex_oauth'
             ? 'Codex OAuth'
             : row.original.kind === 'antigravity_oauth'
-              ? 'Antigravity OAuth · 实验性'
+              ? t('antigravityOauthExperimentalLabel')
               : row.original.auth_type === 'bearer'
                 ? 'Bearer'
                 : row.original.auth_type === 'custom'
@@ -97,7 +100,7 @@ export default function ProvidersPage() {
     },
     {
       accessorKey: 'endpoints',
-      header: '协议',
+      header: t('protocol'),
       size: 300,
       cell: ({ row }) => (
         <span className="text-xs text-muted-foreground">
@@ -108,22 +111,23 @@ export default function ProvidersPage() {
     },
     {
       accessorKey: 'keys',
-      header: '凭据池',
+      header: t('credentialPool'),
       size: 110,
       cell: ({ row }) => (
         <span className="text-xs tabular-nums">
-          {row.original.keys.length}{' '}
-          {row.original.kind === 'generic' ? '把密钥' : '个账号'}
+          {t(row.original.kind === 'generic' ? 'keys' : 'accounts', {
+            amount: row.original.keys.length,
+          })}
         </span>
       ),
     },
     {
       accessorKey: 'enabled',
-      header: '启用',
+      header: t('enable'),
       size: 70,
       cell: ({ row }) => (
         <Switch
-          aria-label={`启用 ${row.original.name}`}
+          aria-label={t('enableName', { name: row.original.name })}
           checked={row.original.enabled}
           disabled={
             toggle.isPending && toggle.variables?.id === row.original.id
@@ -143,14 +147,14 @@ export default function ProvidersPage() {
           <Button variant="ghost" size="icon-sm" asChild>
             <Link
               to={editor(row.original.id)}
-              aria-label={`编辑 ${row.original.name}`}
+              aria-label={t('editName', { name: row.original.name })}
             >
               <Pencil />
             </Link>
           </Button>
           <ConfirmButton
-            title="删除供应商？"
-            description="仍被模型路由使用时将拒绝删除。"
+            title={t('deleteProvider')}
+            description={t('providersUsedByModelRoutesCannot')}
             pending={remove.isPending}
             onConfirm={() => remove.mutate(row.original.id)}
           >
@@ -158,7 +162,7 @@ export default function ProvidersPage() {
               variant="ghost"
               size="icon-sm"
               className="text-muted-foreground hover:text-destructive"
-              aria-label={`删除 ${row.original.name}`}
+              aria-label={t('deleteName', { name: row.original.name })}
             >
               <Trash2 />
             </Button>
@@ -169,11 +173,11 @@ export default function ProvidersPage() {
   ]
   return (
     <>
-      <PageHeader title="供应商">
+      <PageHeader title={t('providers')}>
         <Button asChild>
           <Link to={`/providers/new${location.search}`}>
             <Plus />
-            新增供应商
+            {t('addProvider')}
           </Link>
         </Button>
       </PageHeader>
@@ -181,25 +185,25 @@ export default function ProvidersPage() {
         <SearchField
           key={filters.name}
           value={filters.name}
-          placeholder="搜索名称"
+          placeholder={t('searchByName')}
           onChange={(name) => filters.update({ name })}
         />
         <FilterSelect
           value={filters.enabled}
-          placeholder="状态"
+          placeholder={t('status')}
           options={[
-            { value: 'true', label: '已启用' },
-            { value: 'false', label: '已停用' },
+            { value: 'true', label: t('enabled') },
+            { value: 'false', label: t('disabled') },
           ]}
           onChange={(enabled) => filters.update({ enabled })}
         />
         <FilterSelect
           value={filters.authType}
-          placeholder="鉴权方式"
+          placeholder={t('authMethod')}
           options={[
             { value: 'bearer', label: 'Bearer' },
             { value: 'x-api-key', label: 'x-api-key' },
-            { value: 'custom', label: '自定义请求头' },
+            { value: 'custom', label: t('customHeader') },
             { value: 'oauth', label: 'OAuth' },
           ]}
           onChange={(auth_type) => filters.update({ auth_type })}
@@ -218,8 +222,8 @@ export default function ProvidersPage() {
         onPaginationChange={filters.onPaginationChange}
         empty={
           filters.name || filters.enabled || filters.authType
-            ? '没有匹配的供应商'
-            : '暂无供应商'
+            ? t('noMatchingProviders')
+            : t('noProviders')
         }
         minWidth={920}
         expanded={(record) =>
@@ -234,10 +238,12 @@ export default function ProvidersPage() {
   )
 }
 function ProviderDetails({ provider }: { provider: Provider }) {
+  const { t } = useTranslation()
+
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <section className="min-w-0">
-        <h2 className="section-heading">协议端点</h2>
+        <h2 className="section-heading">{t('protocolEndpoints')}</h2>
         <div className="space-y-3">
           {Object.entries(provider.endpoints).map(([key, value]) => (
             <div key={key}>
@@ -250,17 +256,17 @@ function ProviderDetails({ provider }: { provider: Provider }) {
         </div>
       </section>
       <section className="min-w-0">
-        <h2 className="section-heading">上游密钥池</h2>
+        <h2 className="section-heading">{t('upstreamKeyPool')}</h2>
         <div className="divide-y">
           {provider.keys.map((key) => (
             <div key={key.id} className="space-y-2 py-2 first:pt-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium">
-                  {key.name || `密钥 ${key.position + 1}`}
+                  {key.name || t('keyId', { id: key.position + 1 })}
                 </span>
                 <div className="flex items-center gap-3">
                   <span className="text-xs text-muted-foreground">
-                    {key.enabled ? '已启用' : '已停用'}
+                    {key.enabled ? t('enabled') : t('disabled')}
                   </span>
                   <Status value={key.runtime_status} />
                 </div>
@@ -272,7 +278,10 @@ function ProviderDetails({ provider }: { provider: Provider }) {
                 >
                   {key.secret || '—'}
                 </code>
-                <CopyButton value={key.secret ?? ''} label="复制上游密钥" />
+                <CopyButton
+                  value={key.secret ?? ''}
+                  label={t('copyUpstreamKey')}
+                />
               </div>
             </div>
           ))}

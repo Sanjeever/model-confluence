@@ -1,16 +1,17 @@
+import i18n from '@/i18n'
 import { cn } from '@/lib/utils'
 
 const labels: Record<string, string> = {
-  completed: '已完成',
-  in_progress: '进行中',
-  failed: '失败',
-  cancelled: '已取消',
-  available: '可用',
-  auth_invalid: '鉴权失效',
-  quota_exhausted: '额度耗尽',
-  rate_limited: '限流冷却',
-  config_error: '配置错误',
-  disabled: '已停用',
+  completed: 'completed',
+  in_progress: 'inProgress',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  available: 'available',
+  auth_invalid: 'authenticationFailed',
+  quota_exhausted: 'quotaExhausted',
+  rate_limited: 'rateLimited',
+  config_error: 'configurationError',
+  disabled: 'disabled',
 }
 const tones: Record<string, string> = {
   completed: 'text-success',
@@ -34,12 +35,12 @@ export function Status({ value, label }: { value: string; label?: string }) {
         aria-hidden="true"
         className="size-1.5 shrink-0 rounded-full bg-current"
       />
-      {label ?? labels[value] ?? value}
+      {label ?? statusName(value)}
     </span>
   )
 }
 export function statusName(value: string) {
-  return labels[value] ?? value
+  return Object.hasOwn(labels, value) ? i18n.t(labels[value]) : value
 }
 export function protocolName(value: string) {
   return (
@@ -51,7 +52,7 @@ export function protocolName(value: string) {
         antigravity: 'Antigravity',
       } as Record<string, string>
     )[value] ??
-    (value || '未调用')
+    (value || i18n.t('notCalled'))
   )
 }
 export function ProtocolFlow({
