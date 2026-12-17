@@ -2,14 +2,14 @@ import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { api, type VirtualModel } from '../api'
+import { api, errorMessage, type ErrorPayload, type VirtualModel } from '../api'
 import { Button } from './ui/button'
 import { NativeSelect } from './ui/native-select'
 import { Label } from './ui/label'
 import { Switch } from './ui/switch'
 import { ErrorNotice, displayDate } from './console'
 
-type Check = {
+type Check = ErrorPayload & {
   passed: boolean
   message: string
   request_ids: string[]
@@ -136,15 +136,24 @@ export default function CompatibilityChecks({
               <span
                 className={c.passed ? 'text-foreground' : 'text-destructive'}
               >
-                {c.passed ? t('passed') : c.message}
+                {c.passed
+                  ? t('passed')
+                  : errorMessage({ ...c, error: c.message })}
               </span>
               <span className="text-muted-foreground">
                 {displayDate(c.checked_at)}
               </span>
             </div>
             <div className="break-all text-muted-foreground">
-              {c.protocol} · {c.stream ? 'SSE' : 'JSON'} · {c.scenario} ·{' '}
-              {c.provider || '—'} / {c.upstream_model || '—'} ·{' '}
+              {c.protocol} · {c.stream ? 'SSE' : 'JSON'} ·{' '}
+              {c.scenario === 'parallel'
+                ? t('twoRoundsOfParallelToolCalls')
+                : c.scenario === 'tool'
+                  ? t('twoRoundsOfToolCalls')
+                  : c.scenario === 'text'
+                    ? t('text')
+                    : c.scenario}{' '}
+              · {c.provider || '—'} / {c.upstream_model || '—'} ·{' '}
               {c.actual_protocol || '—'}
               {c.candidate_id
                 ? t('selectedCandidate', { id: c.candidate_id })

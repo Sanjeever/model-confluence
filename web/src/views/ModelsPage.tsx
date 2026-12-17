@@ -50,9 +50,8 @@ export default function ModelsPage() {
   const location = useLocation()
   const client = useQueryClient()
   const [testing, setTesting] = useState<VirtualModel | null>(null)
-  const [prompt, setPrompt] = useState(
-    t('replyBrieflyWithModelConnectionSuccessful'),
-  )
+  const [editedPrompt, setPrompt] = useState<string>()
+  const prompt = editedPrompt ?? t('replyBrieflyWithModelConnectionSuccessful')
   const providers = useQuery({
     queryKey: ['provider-options'],
     queryFn: () => api<ProviderOption[]>('/api/admin/provider-options'),

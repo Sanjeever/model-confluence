@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Sanjeever/model-confluence/internal/antigravity"
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 	"github.com/Sanjeever/model-confluence/internal/codex"
 	"github.com/Sanjeever/model-confluence/internal/protocol"
 )
@@ -392,7 +393,7 @@ func (s *Store) UpdateProvider(id int64, input CreateProviderInput) error {
 		return err
 	}
 	if kind != input.Kind {
-		return fmt.Errorf("供应商类型不能修改")
+		return apperr.New("immutable_provider_type", "供应商类型不能修改")
 	}
 	now := formatTime(time.Now())
 	if _, err := tx.Exec(`UPDATE providers SET name = name || '#archived-' || id, updated_at = ? WHERE name = ? AND archived_at IS NOT NULL`, now, input.Name); err != nil {
@@ -415,7 +416,7 @@ func (s *Store) UpdateProvider(id int64, input CreateProviderInput) error {
 	}
 	for protocol := range usedProtocols {
 		if input.Endpoints[protocol] == "" {
-			return fmt.Errorf("供应商协议端点 %s 仍被模型路由使用", protocol)
+			return apperr.Wrap("endpoint_used", fmt.Errorf("供应商协议端点 %s 仍被模型路由使用", protocol), map[string]string{"protocol": protocol})
 		}
 	}
 	if _, err := tx.Exec(`DELETE FROM provider_endpoints WHERE provider_id = ?`, id); err != nil {
@@ -1026,11 +1027,11 @@ func validateCandidateProtocols(tx *sql.Tx, candidates []CreateCandidateInput) e
 		}
 		if kind == ProviderAntigravityOAuth {
 			if candidate.DefaultMaxOutputTokens <= 0 || candidate.MaxOutputTokens < candidate.DefaultMaxOutputTokens {
-				return fmt.Errorf("Antigravity 最大输出 Token 配置无效")
+				return apperr.New("antigravity_limit", "Antigravity 最大输出 Token 配置无效")
 			}
 			for _, entry := range candidate.Protocols {
 				if len(entry.EffortLevels) > 0 {
-					return fmt.Errorf("Antigravity 尚不支持显式推理强度")
+					return apperr.New("antigravity_effort", "Antigravity 尚不支持显式推理强度")
 				}
 			}
 		}
@@ -1040,7 +1041,7 @@ func validateCandidateProtocols(tx *sql.Tx, candidates []CreateCandidateInput) e
 				return err
 			}
 			if exists == 0 {
-				return fmt.Errorf("供应商未配置协议端点：%s", protocol.Protocol)
+				return apperr.Wrap("endpoint_required", fmt.Errorf("供应商未配置协议端点：%s", protocol.Protocol), map[string]string{"protocol": protocol.Protocol})
 			}
 		}
 	}
@@ -1185,10 +1186,10 @@ func normalizeProvider(input *CreateProviderInput) error {
 	case ProviderGeneric:
 	case ProviderAntigravityOAuth:
 		if len(input.Keys) > 0 || len(input.StaticHeaders) > 0 || input.AuthHeader != "" || input.AuthType != "" && input.AuthType != "oauth" || len(input.QuotaCodes) > 0 {
-			return fmt.Errorf("Antigravity OAuth 不接受静态鉴权、密钥或额度错误码编辑")
+			return apperr.New("antigravity_auth", "Antigravity OAuth 不接受静态鉴权、密钥或额度错误码编辑")
 		}
 		if len(input.Endpoints) > 0 && (len(input.Endpoints) != 1 || input.Endpoints[protocol.Antigravity] != antigravity.StreamEndpoint) {
-			return fmt.Errorf("Antigravity OAuth 端点固定")
+			return apperr.New("antigravity_endpoint", "Antigravity OAuth 端点固定")
 		}
 		input.AuthType = "oauth"
 		input.StaticHeaders = map[string]string{}
@@ -1196,10 +1197,10 @@ func normalizeProvider(input *CreateProviderInput) error {
 		input.Endpoints = map[string]string{protocol.Antigravity: antigravity.StreamEndpoint}
 	case ProviderCodexOAuth:
 		if len(input.Keys) > 0 || len(input.StaticHeaders) > 0 || input.AuthHeader != "" || input.AuthType != "" && input.AuthType != "oauth" {
-			return fmt.Errorf("Codex OAuth 不接受静态鉴权或密钥编辑")
+			return apperr.New("codex_auth", "Codex OAuth 不接受静态鉴权或密钥编辑")
 		}
 		if len(input.Endpoints) > 0 && (len(input.Endpoints) != 1 || input.Endpoints[protocol.Responses] != codex.ResponsesEndpoint) {
-			return fmt.Errorf("Codex OAuth 端点固定")
+			return apperr.New("codex_endpoint", "Codex OAuth 端点固定")
 		}
 		input.AuthType = "oauth"
 		input.StaticHeaders = map[string]string{}
@@ -1208,7 +1209,7 @@ func normalizeProvider(input *CreateProviderInput) error {
 		}
 		input.Endpoints = map[string]string{protocol.Responses: codex.ResponsesEndpoint}
 	default:
-		return fmt.Errorf("供应商类型无效")
+		return apperr.New("invalid_provider_type", "供应商类型无效")
 	}
 	return nil
 }

@@ -184,6 +184,8 @@ Sort newest first. Keep server pagination and date, ID, key, status, provider, v
 
 ### 12.4 Configuration
 
+Configuration validation, catalog queries, replay and cleanup use structured admin errors. New compatibility failures retain the original message and optional translation metadata in the check history. Existing results without codes retain their original messages.
+
 Use reloadable provider and route editors with unsaved-change confirmation. Reorder candidates on the left and configure the selection on the right. Short forms use dialogs. Reflect saves in the page. Manage key expiry, activity, archival and last use. Support generic provider settings and key pools, OAuth import, sign-in, reauthorization, status and deletion. Do not offer OAuth file editing or export.
 
 Run connectivity and compatibility checks through actual routing and logging. Include text, two rounds of tool calls and parallel calls. Echo test arguments locally without executing external tools. Show recent results, actual upstreams and request IDs. Each result applies to the tested configuration only. Archive referenced configuration and preserve names. Reject removal of providers or endpoints still referenced by routes.

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/Sanjeever/model-confluence/internal/antigravity"
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 	"github.com/Sanjeever/model-confluence/internal/codex"
 	"github.com/Sanjeever/model-confluence/internal/config"
 	"github.com/Sanjeever/model-confluence/internal/httpx"
@@ -109,11 +110,11 @@ func (h *Handler) TestModel(ctx context.Context, model, prompt string) (int, []b
 }
 
 var (
-	ErrProviderModelsUnsupported = errors.New("Codex OAuth 不支持模型列表，请手工填写真实模型名")
-	ErrProviderNoEndpoint        = errors.New("供应商尚未配置协议端点")
-	ErrProviderNoKey             = errors.New("供应商没有可用的上游密钥")
+	ErrProviderModelsUnsupported = apperr.New("catalog_unsupported", "Codex OAuth 不支持模型列表，请手工填写真实模型名")
+	ErrProviderNoEndpoint        = apperr.New("catalog_endpoint", "供应商尚未配置协议端点")
+	ErrProviderNoKey             = apperr.New("catalog_key", "供应商没有可用的上游密钥")
 
-	errUpstreamUnauthorized = errors.New("上游密钥未通过鉴权")
+	errUpstreamUnauthorized = apperr.New("upstream_auth", "上游密钥未通过鉴权")
 )
 
 const maxModelsBodyBytes = 8 << 20
@@ -185,18 +186,19 @@ func (h *Handler) fetchProviderModels(ctx context.Context, endpoint string, from
 	applyProviderHeaders(request.Header, provider, key.Secret)
 	response, err := h.client.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("请求上游失败: %w", err)
+		return nil, apperr.Wrap("upstream_request", fmt.Errorf("请求上游失败: %w", err), map[string]string{"detail": err.Error()})
 	}
 	defer response.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxModelsBodyBytes))
 	if err != nil {
-		return nil, fmt.Errorf("读取上游响应失败: %w", err)
+		return nil, apperr.Wrap("upstream_response", fmt.Errorf("读取上游响应失败: %w", err), map[string]string{"detail": err.Error()})
 	}
 	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
 		return nil, fmt.Errorf("%w（HTTP %d）", errUpstreamUnauthorized, response.StatusCode)
 	}
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("上游返回 HTTP %d: %s", response.StatusCode, errorBodySnippet(body))
+		detail := errorBodySnippet(body)
+		return nil, apperr.Wrap("upstream_http", fmt.Errorf("上游返回 HTTP %d: %s", response.StatusCode, detail), map[string]string{"status": fmt.Sprint(response.StatusCode), "detail": detail})
 	}
 	var payload struct {
 		Data []struct {
@@ -204,7 +206,7 @@ func (h *Handler) fetchProviderModels(ctx context.Context, endpoint string, from
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf("模型列表响应不是有效 JSON: %w", err)
+		return nil, apperr.Wrap("catalog_response", fmt.Errorf("模型列表响应不是有效 JSON: %w", err), map[string]string{"detail": err.Error()})
 	}
 	models := make([]string, 0, len(payload.Data))
 	for _, item := range payload.Data {

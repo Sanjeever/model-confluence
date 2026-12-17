@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"time"
+
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 )
 
 type CleanupResult struct {
@@ -70,7 +72,7 @@ func cleanupCondition(mode string) (string, error) {
 		where += " AND payload_pruned_at IS NULL"
 	case "delete":
 	default:
-		return "", errors.New("清理方式必须为 prune 或 delete")
+		return "", apperr.New("invalid_cleanup_mode", "清理方式必须为 prune 或 delete")
 	}
 	return where, nil
 }
@@ -134,7 +136,7 @@ func (s *Store) CleanupLogs(ctx context.Context, from, to time.Time, mode string
 		}
 		if err != nil {
 			tx.Rollback()
-			return result, fmt.Errorf("清理失败，已处理 %d 条: %w", result.Count, err)
+			return result, apperr.Wrap("partial_cleanup", fmt.Errorf("清理失败，已处理 %d 条: %w", result.Count, err), map[string]string{"amount": fmt.Sprint(result.Count), "detail": err.Error()})
 		}
 		if err := tx.Commit(); err != nil {
 			return result, err

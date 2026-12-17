@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 	"github.com/Sanjeever/model-confluence/internal/protocol"
 )
 
@@ -21,6 +22,7 @@ type CompatibilityInput struct {
 }
 
 type CompatibilityResult struct {
+	apperr.Details
 	CompatibilityInput
 	Model          string    `json:"model"`
 	Passed         bool      `json:"passed"`
@@ -34,12 +36,16 @@ type CompatibilityResult struct {
 
 func (h *Handler) CheckCompatibility(ctx context.Context, model string, input CompatibilityInput) CompatibilityResult {
 	result := CompatibilityResult{CompatibilityInput: input, Model: model, RequestIDs: []string{}, CheckedAt: time.Now().UTC()}
-	fail := func(err error) CompatibilityResult { result.Message = err.Error(); return result }
+	fail := func(err error) CompatibilityResult {
+		result.Message = err.Error()
+		result.Details = apperr.Describe(err)
+		return result
+	}
 	if input.Protocol != protocol.Chat && input.Protocol != protocol.Responses && input.Protocol != protocol.Messages {
-		return fail(fmt.Errorf("无效入站协议"))
+		return fail(apperr.New("bad_check_protocol", "无效入站协议"))
 	}
 	if input.Scenario != "text" && input.Scenario != "tool" && input.Scenario != "parallel" {
-		return fail(fmt.Errorf("无效测试场景"))
+		return fail(apperr.New("bad_check_scenario", "无效测试场景"))
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
@@ -76,14 +82,14 @@ func (h *Handler) CheckCompatibility(ctx context.Context, model string, input Co
 			return fail(ctx.Err())
 		}
 		if status < 200 || status >= 300 {
-			return fail(fmt.Errorf("HTTP %d，请查看请求记录 %s", status, id))
+			return fail(apperr.Wrap("check_http", fmt.Errorf("HTTP %d，请查看请求记录 %s", status, id), map[string]string{"status": fmt.Sprint(status), "id": id}))
 		}
 		detail, err := h.store.RequestDetail(id)
 		if err != nil {
 			return fail(err)
 		}
 		if detail.Status != "completed" {
-			return fail(fmt.Errorf("请求未正常完成：%s", detail.ErrorMessage))
+			return fail(apperr.Wrap("check_failed", fmt.Errorf("请求未正常完成：%s", detail.ErrorMessage), map[string]string{"detail": detail.ErrorMessage}))
 		}
 		if len(detail.Attempts) > 0 {
 			a := detail.Attempts[len(detail.Attempts)-1]
@@ -93,7 +99,8 @@ func (h *Handler) CheckCompatibility(ctx context.Context, model string, input Co
 		if input.Stream {
 			summary := protocol.SummarizeStream(responseBody, input.Protocol)
 			if !summary.Completed || summary.ParseStatus != "ok" {
-				return fail(fmt.Errorf("SSE 未完整结束或解析失败：%s", strings.Join(summary.Warnings, "; ")))
+				warnings := strings.Join(summary.Warnings, "; ")
+				return fail(apperr.Wrap("check_stream", fmt.Errorf("SSE 未完整结束或解析失败：%s", warnings), map[string]string{"detail": warnings}))
 			}
 			for _, b := range summary.Blocks {
 				if b.Type == "text" {
@@ -101,7 +108,7 @@ func (h *Handler) CheckCompatibility(ctx context.Context, model string, input Co
 				}
 				if b.Type == "tool_call" {
 					if !b.ArgumentsValid || !b.Complete {
-						return fail(fmt.Errorf("工具调用增量不完整"))
+						return fail(apperr.New("tool_deltas", "工具调用增量不完整"))
 					}
 					blocks = append(blocks, protocol.Block{Type: "tool_call", ToolCall: &protocol.ToolCall{ID: b.CallID, Name: b.Name, Arguments: json.RawMessage(b.Arguments)}})
 				}
@@ -121,7 +128,7 @@ func (h *Handler) CheckCompatibility(ctx context.Context, model string, input Co
 					return result
 				}
 			}
-			return fail(fmt.Errorf("未返回文本内容"))
+			return fail(apperr.New("missing_text", "未返回文本内容"))
 		}
 		calls := []protocol.Block{}
 		outputs := []protocol.Block{}
@@ -132,27 +139,27 @@ func (h *Handler) CheckCompatibility(ctx context.Context, model string, input Co
 			}
 			call := b.ToolCall
 			if call == nil || call.Name != "mc_echo" || call.ID == "" || seen[call.ID] {
-				return fail(fmt.Errorf("工具名称或调用 ID 无效"))
+				return fail(apperr.New("tool_name", "工具名称或调用 ID 无效"))
 			}
 			seen[call.ID] = true
 			var args struct {
 				Value *string `json:"value"`
 			}
 			if err := json.Unmarshal(call.Arguments, &args); err != nil || args.Value == nil {
-				return fail(fmt.Errorf("工具参数不符合测试 schema"))
+				return fail(apperr.New("tool_schema", "工具参数不符合测试 schema"))
 			}
 			calls = append(calls, b)
 			outputs = append(outputs, protocol.Block{Type: "tool_result", ToolResult: &protocol.ToolResult{CallID: call.ID, Content: *args.Value}})
 		}
 		if len(calls) != toolCount {
-			return fail(fmt.Errorf("预期 %d 个工具调用，实际 %d 个", toolCount, len(calls)))
+			return fail(apperr.Wrap("check_count", fmt.Errorf("预期 %d 个工具调用，实际 %d 个", toolCount, len(calls)), map[string]string{"expected": fmt.Sprint(toolCount), "actual": fmt.Sprint(len(calls))}))
 		}
 		req.Messages = append(req.Messages, protocol.Message{Role: "assistant", Blocks: blocks}, protocol.Message{Role: "user", Blocks: outputs})
 		if round == 0 {
 			req.Messages = append(req.Messages, protocol.Message{Role: "user", Blocks: []protocol.Block{{Type: "text", Text: fmt.Sprintf("再次调用 %d 次 mc_echo，value 使用 third 和 fourth（一次时使用 third）。", toolCount)}}})
 		}
 	}
-	return fail(fmt.Errorf("测试未完成"))
+	return fail(apperr.New("check_incomplete", "测试未完成"))
 }
 
 func (h *Handler) runAdminRequest(ctx context.Context, source string, body []byte, options executionOptions, accessKeyID *int64) (int, []byte, string) {

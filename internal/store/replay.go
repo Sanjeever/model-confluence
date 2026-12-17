@@ -2,8 +2,9 @@ package store
 
 import (
 	"database/sql"
-	"errors"
 	"time"
+
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 )
 
 func (s *Store) ReplayAccessKey(id string) (*int64, error) {
@@ -24,7 +25,7 @@ func (s *Store) ReplayAccessKey(id string) (*int64, error) {
 		return nil, err
 	}
 	if !enabled || archived.Valid || expiresAt != nil && !time.Now().Before(*expiresAt) {
-		return nil, errors.New("原访问密钥已停用、归档或过期")
+		return nil, apperr.New("replay_key", "原访问密钥已停用、归档或过期")
 	}
 	return &keyID.Int64, nil
 }
