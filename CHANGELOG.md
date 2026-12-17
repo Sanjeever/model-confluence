@@ -1,0 +1,76 @@
+English · [简体中文](CHANGELOG.zh-CN.md)
+
+# Changelog
+
+This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/). See [GitHub Releases](https://github.com/Sanjeever/model-confluence/releases) for versions before 1.9.4.
+
+## [Unreleased]
+
+### Added
+
+- The console follows the system language and supports English and Simplified Chinese. Change it at sign-in or in the administrator menu. The browser remembers your choice.
+- Common admin validation and session errors include codes and parameters. New routing decisions and events support both languages. Older records retain their original text.
+
+### Changed
+
+- The console now bundles Geist Mono for monospaced text.
+
+## [1.9.9] - 2026-11-16
+
+[Release notes](docs/releases/1.9.9.md)
+
+### Fixed
+
+- Groq Chat Completions now accepts assistant history with `reasoning_content` through the gateway’s field adaptation.
+
+## [1.9.8] - 2026-11-11
+
+[Release notes](docs/releases/1.9.8.md)
+
+### Fixed
+
+- Ordinary protocol routes now pass reasoning effort values through for upstream validation.
+
+## [1.9.7] - 2026-11-05
+
+[Release notes](docs/releases/1.9.7.md)
+
+### Added
+
+- Preview routing, inspect saved decisions, run compatibility checks, filter and replay requests, compare payloads, manage log storage, reauthorize accounts, inspect limits and enable optional session affinity.
+
+### Fixed
+
+- Preserved omitted `parallel_tool_calls` when converting between Chat Completions and Responses.
+
+## [1.9.6] - 2026-11-05
+
+[Release notes](docs/releases/1.9.6.md)
+
+### Fixed
+
+- Resolved pagination freezes in health, usage details and OAuth accounts.
+
+## [1.9.5] - 2026-11-05
+
+[Release notes](docs/releases/1.9.5.md)
+
+### Changed
+
+- Redesigned the console, request drawer and configuration editors. Model catalogs now load on demand.
+
+## [1.9.4] - 2026-11-04
+
+[Release notes](docs/releases/1.9.4.md)
+
+### Fixed
+
+- Preserved omitted tool `strict` settings when converting to Responses and updated Tencent Cloud Token Plan endpoints. Reapply the template to update existing providers.
+
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.9.9...HEAD
+[1.9.9]: https://github.com/Sanjeever/model-confluence/compare/v1.9.8...v1.9.9
+[1.9.8]: https://github.com/Sanjeever/model-confluence/compare/v1.9.7...v1.9.8
+[1.9.7]: https://github.com/Sanjeever/model-confluence/compare/v1.9.6...v1.9.7
+[1.9.6]: https://github.com/Sanjeever/model-confluence/compare/v1.9.5...v1.9.6
+[1.9.5]: https://github.com/Sanjeever/model-confluence/compare/v1.9.4...v1.9.5
+[1.9.4]: https://github.com/Sanjeever/model-confluence/compare/v1.9.3...v1.9.4
