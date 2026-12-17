@@ -42,7 +42,8 @@ func (h *Handler) routeCooldowns(decisions []store.RouteDecision) {
 	for i := range decisions {
 		d := &decisions[i]
 		state := h.candidates[d.CandidateID]
-		if d.Reason == "可用" && state.revision == d.Revision && (state.probing || time.Now().Before(state.cooldownUntil)) {
+		if d.ReasonCode == store.RouteAvailable && state.revision == d.Revision && (state.probing || time.Now().Before(state.cooldownUntil)) {
+			d.ReasonCode = "cooldown"
 			d.Reason = "候选冷却或正在探测"
 			until := state.cooldownUntil
 			d.RecoverAt = &until

@@ -297,6 +297,7 @@ export type RequestDetail = RequestSummary & {
     candidate_id: number
     key_id: number
     action: string
+    action_code?: string
   }> | null
   inbound_endpoint: string
   reasoning_effort: string
@@ -398,6 +399,9 @@ export type HealthOverview = {
 }
 
 export type RouteDecision = {
+  reason_code?: string
+  reason_status?: string
+  mismatches?: Array<{ protocol: string; codes: string[] }>
   candidate_id: number
   revision: number
   provider: string

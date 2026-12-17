@@ -346,14 +346,14 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 	for index := 0; index < len(routes); index++ {
 		route := routes[index]
 		if (index == 0 || routes[index-1].CandidateID != route.CandidateID) && !h.candidateReady(route.CandidateID, route.CandidateRevision) {
-			if err := h.store.AddRoutingEvent(requestID, store.RoutingEvent{CandidateID: route.CandidateID, KeyID: route.Key.ID, Action: "冷却或探测中，跳过候选"}); err != nil {
+			if err := h.store.AddRoutingEvent(requestID, store.RoutingEvent{CandidateID: route.CandidateID, KeyID: route.Key.ID, ActionCode: "skip", Action: "冷却或探测中，跳过候选"}); err != nil {
 				finishError(500, "logging_error", err.Error())
 				return
 			}
 			index = skipCandidate(routes, index, route.CandidateID)
 			continue
 		}
-		if err := h.store.AddRoutingEvent(requestID, store.RoutingEvent{CandidateID: route.CandidateID, KeyID: route.Key.ID, Action: "选择路由"}); err != nil {
+		if err := h.store.AddRoutingEvent(requestID, store.RoutingEvent{CandidateID: route.CandidateID, KeyID: route.Key.ID, ActionCode: "select", Action: "选择路由"}); err != nil {
 			finishError(500, "logging_error", err.Error())
 			return
 		}

@@ -22,10 +22,25 @@ export function RouteDecisions({ decisions }: { decisions: RouteDecision[] }) {
             </span>
             <span
               className={
-                d.reason === '可用' ? 'text-muted-foreground' : 'text-warning'
+                !d.reason_code || d.reason_code === 'available'
+                  ? 'text-muted-foreground'
+                  : 'text-warning'
               }
             >
-              {d.reason}
+              {d.reason_code
+                ? t(`route_${d.reason_code}`, {
+                    defaultValue: d.reason,
+                    status: d.reason_status,
+                  })
+                : d.reason}
+              {d.mismatches?.map((mismatch) => (
+                <span key={mismatch.protocol} className="block">
+                  {mismatch.protocol} ·{' '}
+                  {mismatch.codes
+                    .map((code) => t(`route_${code}`, { defaultValue: code }))
+                    .join(' / ')}
+                </span>
+              ))}
             </span>
             <span className="font-mono text-muted-foreground">
               {d.protocol || '—'}

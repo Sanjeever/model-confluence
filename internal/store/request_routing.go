@@ -9,6 +9,7 @@ type RoutingEvent struct {
 	CandidateID int64  `json:"candidate_id"`
 	KeyID       int64  `json:"key_id"`
 	Action      string `json:"action"`
+	ActionCode  string `json:"action_code,omitempty"`
 }
 
 func (s *Store) SuccessfulRequestRoute(id string) (int64, int64, error) {

@@ -150,7 +150,12 @@ export default function RequestDrawer({
                     {detail.routing_events?.map((event, index) => (
                       <p key={index} className="text-muted-foreground">
                         {t('candidate')} {event.candidate_id} {t('key')}{' '}
-                        {event.key_id} · {event.action}
+                        {event.key_id} ·{' '}
+                        {event.action_code
+                          ? t(`route_${event.action_code}`, {
+                              defaultValue: event.action,
+                            })
+                          : event.action}
                       </p>
                     ))}
                   </div>

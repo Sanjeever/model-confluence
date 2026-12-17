@@ -13,7 +13,7 @@ func TestAntigravityStillRejectsExplicitEffort(t *testing.T) {
 	if reasons := protocolMismatch(entry, RoutingRequirements{}); len(reasons) != 0 {
 		t.Fatalf("unexpected mismatch without effort: %v", reasons)
 	}
-	if reasons := protocolMismatch(entry, RoutingRequirements{Effort: "no_think"}); len(reasons) != 1 || reasons[0] != "Antigravity 尚不支持显式推理强度" {
+	if reasons := protocolMismatch(entry, RoutingRequirements{Effort: "no_think"}); len(reasons) != 1 || reasons[0].code != "no_effort" || reasons[0].message != "Antigravity 尚不支持显式推理强度" {
 		t.Fatalf("unexpected explicit effort mismatch: %v", reasons)
 	}
 }

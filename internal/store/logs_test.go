@@ -45,10 +45,10 @@ func TestConsoleLogLifecycle(t *testing.T) {
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SaveRequestRouting("console-0", "original", []RouteDecision{{CandidateID: 1, Reason: "可用"}}); err != nil {
+	if err := s.SaveRequestRouting("console-0", "original", []RouteDecision{{CandidateID: 1, Reason: "可用", ReasonCode: RouteAvailable}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddRoutingEvent("console-0", RoutingEvent{CandidateID: 1, Action: "选择路由"}); err != nil {
+	if err := s.AddRoutingEvent("console-0", RoutingEvent{CandidateID: 1, Action: "选择路由", ActionCode: "select"}); err != nil {
 		t.Fatal(err)
 	}
 	from, to := created.Add(-time.Minute), created.Add(time.Minute)
@@ -70,6 +70,9 @@ func TestConsoleLogLifecycle(t *testing.T) {
 	}
 	if !detail.PayloadPruned || detail.RequestBody != "" || detail.InputTokens == nil || *detail.InputTokens != 42 || detail.ReplayOf != "original" || len(detail.RoutingEvents) != 1 {
 		t.Fatalf("prune lost metadata: %+v", detail)
+	}
+	if len(detail.RouteDecisions) != 1 || detail.RouteDecisions[0].ReasonCode != RouteAvailable || detail.RoutingEvents[0].ActionCode != "select" {
+		t.Fatal("routing codes lost during log cleanup")
 	}
 	for _, a := range detail.Attempts {
 		if !a.PayloadPruned {

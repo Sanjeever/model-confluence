@@ -24,7 +24,12 @@ type RoutingRequirements struct {
 	UpstreamProtocol string `json:"upstream_protocol"`
 }
 
+const RouteAvailable = "available"
+
 type ResolvedRoute struct {
+	SkipCode               string
+	SkipStatus             string
+	Mismatches             []ProtocolMismatch
 	SkipReason             string
 	VirtualModel           string
 	CandidateID            int64
@@ -44,16 +49,23 @@ func (s *Store) ResolveRoutes(requirements RoutingRequirements) ([]ResolvedRoute
 	return routes, err
 }
 
+type ProtocolMismatch struct {
+	Protocol string   `json:"protocol"`
+	Codes    []string `json:"codes"`
+}
 type RouteDecision struct {
-	CandidateID int64      `json:"candidate_id"`
-	Revision    int64      `json:"revision"`
-	Provider    string     `json:"provider"`
-	Model       string     `json:"model"`
-	Protocol    string     `json:"protocol"`
-	KeyID       int64      `json:"key_id"`
-	KeyName     string     `json:"key_name"`
-	Reason      string     `json:"reason"`
-	RecoverAt   *time.Time `json:"recover_at,omitempty"`
+	ReasonCode   string             `json:"reason_code,omitempty"`
+	ReasonStatus string             `json:"reason_status,omitempty"`
+	Mismatches   []ProtocolMismatch `json:"mismatches,omitempty"`
+	CandidateID  int64              `json:"candidate_id"`
+	Revision     int64              `json:"revision"`
+	Provider     string             `json:"provider"`
+	Model        string             `json:"model"`
+	Protocol     string             `json:"protocol"`
+	KeyID        int64              `json:"key_id"`
+	KeyName      string             `json:"key_name"`
+	Reason       string             `json:"reason"`
+	RecoverAt    *time.Time         `json:"recover_at,omitempty"`
 }
 
 func (s *Store) ResolveRoutesExplained(requirements RoutingRequirements) ([]ResolvedRoute, []RouteDecision, error) {
@@ -64,16 +76,20 @@ func (s *Store) ResolveRoutesExplained(requirements RoutingRequirements) ([]Reso
 	routes := make([]ResolvedRoute, 0, len(templates))
 	decisions := make([]RouteDecision, 0, len(templates))
 	for _, route := range templates {
-		d := RouteDecision{CandidateID: route.CandidateID, Revision: route.CandidateRevision, Provider: route.Provider.Name, Model: route.UpstreamModel, Protocol: route.UpstreamProtocol, KeyID: route.Key.ID, KeyName: route.Key.Name, Reason: route.SkipReason, RecoverAt: route.Key.RecoverAt}
-		if d.Reason != "" {
+		d := RouteDecision{CandidateID: route.CandidateID, Revision: route.CandidateRevision, Provider: route.Provider.Name, Model: route.UpstreamModel, Protocol: route.UpstreamProtocol, KeyID: route.Key.ID, KeyName: route.Key.Name, Reason: route.SkipReason, ReasonCode: route.SkipCode, ReasonStatus: route.SkipStatus, Mismatches: route.Mismatches, RecoverAt: route.Key.RecoverAt}
+		if d.ReasonCode != "" {
 			decisions = append(decisions, d)
 			continue
 		}
 		if !KeyAvailable(route.Key) {
+			d.ReasonCode = "key_unavailable"
+			d.ReasonStatus = route.Key.RuntimeStatus
 			d.Reason = "密钥不可用：" + route.Key.RuntimeStatus
 			if !route.Key.Enabled {
+				d.ReasonCode = "key_disabled"
 				d.Reason = "密钥已停用"
 			} else if route.Key.ExpiresAt != nil && time.Now().After(*route.Key.ExpiresAt) {
+				d.ReasonCode = "key_expired"
 				d.Reason = "密钥已过期"
 			}
 			decisions = append(decisions, d)
@@ -85,11 +101,13 @@ func (s *Store) ResolveRoutesExplained(requirements RoutingRequirements) ([]Reso
 				return nil, nil, err
 			}
 			if !available {
+				d.ReasonCode = "model_cooldown"
 				d.Reason = "账号在此模型上冷却中"
 				decisions = append(decisions, d)
 				continue
 			}
 		}
+		d.ReasonCode = RouteAvailable
 		d.Reason = "可用"
 		decisions = append(decisions, d)
 		routes = append(routes, route)
@@ -136,7 +154,7 @@ func (s *Store) loadRouteTemplates(requirements RoutingRequirements) ([]Resolved
 		return nil, err
 	}
 	if !enabled {
-		return []ResolvedRoute{{SkipReason: "虚拟模型已停用"}}, nil
+		return []ResolvedRoute{{SkipCode: "model_disabled", SkipReason: "虚拟模型已停用"}}, nil
 	}
 	candidates, err := s.modelCandidates(modelID)
 	if err != nil {
@@ -149,8 +167,11 @@ func (s *Store) loadRouteTemplates(requirements RoutingRequirements) ([]Resolved
 		}
 		blocked := ResolvedRoute{CandidateID: candidate.ID, CandidateRevision: candidate.ConfigRevision, UpstreamModel: candidate.UpstreamModel, Provider: Provider{Name: candidate.ProviderName}}
 		if !candidate.Enabled || candidate.RuntimeStatus != "available" {
+			blocked.SkipCode = "candidate_unavailable"
+			blocked.SkipStatus = candidate.RuntimeStatus
 			blocked.SkipReason = "候选不可用：" + candidate.RuntimeStatus
 			if !candidate.Enabled {
+				blocked.SkipCode = "candidate_disabled"
 				blocked.SkipReason = "候选已停用"
 			}
 			routes = append(routes, blocked)
@@ -160,8 +181,15 @@ func (s *Store) loadRouteTemplates(requirements RoutingRequirements) ([]Resolved
 		if !ok {
 			reasons := []string{}
 			for _, p := range candidate.Protocols {
-				reasons = append(reasons, p.Protocol+": "+strings.Join(protocolMismatch(p, requirements), "、"))
+				var messages, codes []string
+				for _, mismatch := range protocolMismatch(p, requirements) {
+					messages = append(messages, mismatch.message)
+					codes = append(codes, mismatch.code)
+				}
+				blocked.Mismatches = append(blocked.Mismatches, ProtocolMismatch{Protocol: p.Protocol, Codes: codes})
+				reasons = append(reasons, p.Protocol+": "+strings.Join(messages, "、"))
 			}
+			blocked.SkipCode = "no_protocol"
 			blocked.SkipReason = "没有合格协议入口"
 			if len(reasons) > 0 {
 				blocked.SkipReason += "（" + strings.Join(reasons, "；") + "）"
@@ -174,18 +202,21 @@ func (s *Store) loadRouteTemplates(requirements RoutingRequirements) ([]Resolved
 			return nil, err
 		}
 		if !provider.Enabled {
+			blocked.SkipCode = "provider_disabled"
 			blocked.SkipReason = "供应商已停用"
 			routes = append(routes, blocked)
 			continue
 		}
 		endpoint := provider.Endpoints[protocol.Protocol]
 		if endpoint == "" {
+			blocked.SkipCode = "missing_endpoint"
 			blocked.SkipReason = "未配置上游协议端点"
 			routes = append(routes, blocked)
 			continue
 		}
 		sortKeysByUsage(provider.Keys)
 		if len(provider.Keys) == 0 {
+			blocked.SkipCode = "missing_keys"
 			blocked.SkipReason = "没有上游密钥或账号"
 			routes = append(routes, blocked)
 		}
@@ -218,22 +249,24 @@ func chooseProtocol(protocols []CandidateProtocol, requirements RoutingRequireme
 	return CandidateProtocol{}, false
 }
 
-func protocolMismatch(p CandidateProtocol, r RoutingRequirements) []string {
-	var reasons []string
+type mismatchReason struct{ code, message string }
+
+func protocolMismatch(p CandidateProtocol, r RoutingRequirements) []mismatchReason {
+	var reasons []mismatchReason
 	if r.UpstreamProtocol != "" && p.Protocol != r.UpstreamProtocol {
-		reasons = append(reasons, "不是指定上游协议")
+		reasons = append(reasons, mismatchReason{"wrong_protocol", "不是指定上游协议"})
 	}
 	if r.Stream && !p.SupportsStream {
-		reasons = append(reasons, "不支持流式")
+		reasons = append(reasons, mismatchReason{"no_stream", "不支持流式"})
 	}
 	if r.Tools && !p.SupportsTools {
-		reasons = append(reasons, "不支持工具")
+		reasons = append(reasons, mismatchReason{"no_tools", "不支持工具"})
 	}
 	if r.ParallelTools && !p.SupportsParallelTools {
-		reasons = append(reasons, "不支持并行工具")
+		reasons = append(reasons, mismatchReason{"no_parallel", "不支持并行工具"})
 	}
 	if r.Effort != "" && p.Protocol == protocol.Antigravity {
-		reasons = append(reasons, "Antigravity 尚不支持显式推理强度")
+		reasons = append(reasons, mismatchReason{"no_effort", "Antigravity 尚不支持显式推理强度"})
 	}
 	return reasons
 }
