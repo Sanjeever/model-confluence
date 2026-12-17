@@ -168,6 +168,20 @@ export type PerformanceRequest = {
   created_at: string
 }
 
+export type PerformanceTPSStats = {
+  p50: number | null
+  p95: number | null
+  sample_count: number
+}
+
+export type VirtualModelPerformance = {
+  virtual_model: string
+  request_count: number
+  success_rate: number | null
+  first_content_latency: PerformanceLatencyStats
+  tps: PerformanceTPSStats
+}
+
 export type PerformanceOverview = {
   request_count: number
   status_counts: {
@@ -179,6 +193,7 @@ export type PerformanceOverview = {
   success_rate: number | null
   first_content_latency: PerformanceLatencyStats
   total_latency: PerformanceLatencyStats
+  virtual_models: VirtualModelPerformance[]
   attention_requests: PerformanceRequest[]
 }
 

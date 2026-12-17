@@ -4,8 +4,18 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
 import { RefreshCw } from 'lucide-react'
-import { api, type PerformanceOverview, type PerformanceRequest } from '../api'
-import { formatCount, formatDuration, formatPercent } from '../format'
+import {
+  api,
+  type PerformanceOverview,
+  type PerformanceRequest,
+  type VirtualModelPerformance,
+} from '../api'
+import {
+  formatCount,
+  formatDuration,
+  formatPercent,
+  formatTPS,
+} from '../format'
 import MetricCard from '../components/MetricCard'
 import DataTable from '../components/DataTable'
 import { ProtocolFlow, Status } from '../components/Status'
@@ -59,6 +69,76 @@ export default function PerformancePage() {
     refetchInterval: includesToday(range) ? 10000 : false,
   })
   const overview = performance.data
+  const modelColumns = useMemo<ColumnDef<VirtualModelPerformance>[]>(
+    () => [
+      {
+        accessorKey: 'virtual_model',
+        header: t('virtualModel'),
+        size: 160,
+        cell: ({ row }) => (
+          <code
+            className="block max-w-44 truncate text-xs"
+            title={row.original.virtual_model}
+          >
+            {row.original.virtual_model || t('unspecified')}
+          </code>
+        ),
+      },
+      {
+        accessorKey: 'request_count',
+        header: t('requestCount'),
+        size: 90,
+        meta: { align: 'right' },
+        cell: ({ row }) => formatCount(row.original.request_count),
+      },
+      {
+        accessorKey: 'success_rate',
+        header: t('successRate'),
+        size: 90,
+        meta: { align: 'right' },
+        cell: ({ row }) => formatPercent(row.original.success_rate),
+      },
+      {
+        id: 'ttft_p50',
+        header: () => <span title={t('ttftHint')}>{t('ttftP50')}</span>,
+        size: 100,
+        meta: { align: 'right' },
+        cell: ({ row }) =>
+          formatDuration(row.original.first_content_latency.p50),
+      },
+      {
+        id: 'ttft_p95',
+        header: () => <span title={t('ttftHint')}>{t('ttftP95')}</span>,
+        size: 100,
+        meta: { align: 'right' },
+        cell: ({ row }) =>
+          formatDuration(row.original.first_content_latency.p95),
+      },
+      {
+        id: 'tps_p50',
+        header: () => <span title={t('tpsHint')}>{t('tpsP50')}</span>,
+        size: 100,
+        meta: { align: 'right' },
+        cell: ({ row }) => formatTPS(row.original.tps.p50),
+      },
+      {
+        id: 'tps_p95',
+        header: () => <span title={t('tpsHint')}>{t('tpsP95')}</span>,
+        size: 100,
+        meta: { align: 'right' },
+        cell: ({ row }) => formatTPS(row.original.tps.p95),
+      },
+      {
+        id: 'samples',
+        header: t('ttftTpsSamples'),
+        size: 140,
+        meta: { align: 'right' },
+        cell: ({ row }) =>
+          `${formatCount(row.original.first_content_latency.sample_count)} / ${formatCount(row.original.tps.sample_count)}`,
+      },
+    ],
+    [t],
+  )
   const columns = useMemo<ColumnDef<PerformanceRequest>[]>(
     () => [
       {
@@ -198,6 +278,18 @@ export default function PerformancePage() {
           loading={performance.isPending}
         />
       </div>
+      <section>
+        <h2 className="section-heading">{t('virtualModelPerformance')}</h2>
+        <DataTable
+          data={overview?.virtual_models ?? []}
+          columns={modelColumns}
+          rowID={(row) => row.virtual_model}
+          loading={performance.isPending}
+          fetching={performance.isFetching}
+          empty={t('noRequestsInThisDateRange')}
+          minWidth={980}
+        />
+      </section>
       <section>
         <h2 className="section-heading">{t('failedAndSlowRequests')}</h2>
         <DataTable
