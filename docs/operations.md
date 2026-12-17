@@ -208,17 +208,18 @@ MODEL_CONFLUENCE_ADMIN_PASSWORD="新的管理员密码" ./model-confluence admin
 
 开发启动步骤见 [README](../README.md#本地开发)。依赖版本以 [go.mod](../go.mod)、[package.json](../web/package.json) 和 pnpm 锁文件为准，构建使用的 Node.js / pnpm 版本见发布工作流。Vite 将 `/api` 和 `/healthz` 代理到后端，配置在 [vite.config.ts](../web/vite.config.ts)；模型 API 可直接调用后端地址。
 
-构建含管理后台的 Windows 单文件版本：
+在仓库根目录安装依赖，首次启动前按 README 设置管理员密码。以下命令分别用于启动完整服务、构建和验证：
 
 ```powershell
-cd web
-pnpm install --frozen-lockfile
+pnpm --dir web install --frozen-lockfile
+pnpm dev
 pnpm build
-cd ..
-go build -tags embedded_ui -o model-confluence.exe ./cmd/model-confluence
+pnpm verify
 ```
 
-前端构建将资源写入 `internal/webui/dist`，随后由 Go 嵌入。不要手工编辑该目录；普通 `go run` / `go build` / `go test` 不带 `embedded_ui` 时使用占位页，无需前端产物。运行正式版本不依赖 Node.js。
+根目录 `pnpm dev` 构建前端并启动嵌入后台的服务，`pnpm build` 将单文件程序写入 `build/`。需要热更新时在两个终端分别运行 `pnpm dev:api` 和 `pnpm dev:web`。前端构建将资源写入 `internal/webui/dist`，随后由 Go 嵌入。不要手工编辑该目录；普通 Go 构建使用占位页。运行正式版本不依赖 Node.js。
+
+`pnpm verify` 执行前端检查、格式校验、组件与版本工具测试、前端构建、Go 测试和静态检查。推送到 main、提交 PR 及发布时使用同一入口。
 
 按变更影响选择验证：后端相关包使用 `go test ./internal/<package>`，前端使用 `pnpm --dir web build`；需要整体后端验证时运行 `go test ./...`。文档和注释变更核对事实、链接、示例及最终 diff，无需编译或重建资源。协议转换验证应覆盖受影响方向的请求、响应、流式和多轮历史，不能用单次连通性测试代替。
 

@@ -41,7 +41,6 @@ jobs:
         run: |
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
           node scripts/version.mjs check "$GITHUB_REF_NAME"
-          node --test scripts/version.test.mjs
 
       - name: Check release state
         id: release
@@ -61,13 +60,10 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - name: Build web UI
+      - name: Verify and build web UI
         run: |
           pnpm --dir web install --frozen-lockfile
-          pnpm --dir web build
-
-      - name: Test
-        run: go test ./...
+          pnpm verify
 
       - name: Build release archives
         shell: bash

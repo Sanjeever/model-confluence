@@ -1,0 +1,11 @@
+{
+  "name": "model-confluence",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --dir web build && go run -tags embedded_ui ./cmd/model-confluence",
+    "dev:api": "go run ./cmd/model-confluence",
+    "dev:web": "pnpm --dir web dev",
+    "build": "pnpm --dir web build && go build -tags embedded_ui -o ./build/ ./cmd/model-confluence",
+    "verify": "pnpm --dir web lint && pnpm --dir web format:check && pnpm --dir web test && pnpm --dir web test:version && pnpm --dir web build && go test ./... && go vet ./..."
+  }
+}

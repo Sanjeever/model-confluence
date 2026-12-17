@@ -1,5 +1,6 @@
 # Go
 /model-confluence
+/build/
 *.exe
 
 # Frontend

@@ -1,6 +1,7 @@
 .git/
 .github/
 .tmp/
+build/
 data/
 docs/
 internal/webui/dist/
