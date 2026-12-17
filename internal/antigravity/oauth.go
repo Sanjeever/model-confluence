@@ -3,7 +3,6 @@ package antigravity
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 )
 
 const (
@@ -55,7 +56,7 @@ func ParseImport(data []byte) ([]ImportEntry, error) {
 		Token    *ImportEntry  `json:"token"`
 	}
 	if err := json.Unmarshal(data, &document); err != nil {
-		return nil, fmt.Errorf("解析 Antigravity 账号文件: %w", err)
+		return nil, apperr.Wrap("account_file_invalid", fmt.Errorf("解析 Antigravity 账号文件: %w", err), map[string]string{"detail": err.Error()})
 	}
 	entries := document.Accounts
 	if entries == nil {
@@ -66,12 +67,12 @@ func ParseImport(data []byte) ([]ImportEntry, error) {
 		entries = []ImportEntry{entry}
 	}
 	if len(entries) == 0 || len(entries) > 100 {
-		return nil, errors.New("账号文件须包含 1 至 100 个账号")
+		return nil, apperr.New("account_count", "账号文件须包含 1 至 100 个账号")
 	}
 	for i := range entries {
 		entries[i].RefreshToken = strings.TrimSpace(entries[i].RefreshToken)
 		if entries[i].RefreshToken == "" {
-			return nil, fmt.Errorf("accounts[%d].refresh_token 不能为空", i)
+			return nil, apperr.Wrap("refresh_required", fmt.Errorf("accounts[%d].refresh_token 不能为空", i), map[string]string{"index": fmt.Sprint(i)})
 		}
 	}
 	return entries, nil
@@ -86,10 +87,10 @@ func (e *RefreshError) Error() string { return "Google OAuth 刷新失败: " + e
 
 func Refresh(ctx context.Context, client *http.Client, oauth OAuthClient, current Credential) (Credential, error) {
 	if oauth.ID == "" || oauth.Secret == "" {
-		return current, errors.New("请配置 MODEL_CONFLUENCE_ANTIGRAVITY_OAUTH_CLIENT_ID 和 MODEL_CONFLUENCE_ANTIGRAVITY_OAUTH_CLIENT_SECRET")
+		return current, apperr.New("oauth_config", "请配置 MODEL_CONFLUENCE_ANTIGRAVITY_OAUTH_CLIENT_ID 和 MODEL_CONFLUENCE_ANTIGRAVITY_OAUTH_CLIENT_SECRET")
 	}
 	if current.ClientID != "" && current.ClientID != oauth.ID {
-		return current, errors.New("账号 OAuth client_id 与运行配置不一致")
+		return current, apperr.New("client_mismatch", "账号 OAuth client_id 与运行配置不一致")
 	}
 	form := url.Values{"client_id": {oauth.ID}, "client_secret": {oauth.Secret}, "refresh_token": {current.RefreshToken}, "grant_type": {"refresh_token"}}
 	r, err := http.NewRequestWithContext(ctx, http.MethodPost, TokenEndpoint, strings.NewReader(form.Encode()))
@@ -99,7 +100,7 @@ func Refresh(ctx context.Context, client *http.Client, oauth OAuthClient, curren
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	response, err := client.Do(r)
 	if err != nil {
-		return current, fmt.Errorf("请求 Google OAuth: %w", err)
+		return current, apperr.Wrap("google_request", fmt.Errorf("请求 Google OAuth: %w", err), map[string]string{"detail": err.Error()})
 	}
 	defer response.Body.Close()
 	var token struct {
@@ -109,17 +110,17 @@ func Refresh(ctx context.Context, client *http.Client, oauth OAuthClient, curren
 		Error        string `json:"error"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&token); err != nil {
-		return current, fmt.Errorf("解析 Google OAuth 响应 (HTTP %d)", response.StatusCode)
+		return current, apperr.Wrap("google_response", fmt.Errorf("解析 Google OAuth 响应 (HTTP %d)", response.StatusCode), map[string]string{"status": fmt.Sprint(response.StatusCode)})
 	}
 	if response.StatusCode != http.StatusOK {
 		code := token.Error
 		if code == "" {
 			code = fmt.Sprintf("HTTP %d", response.StatusCode)
 		}
-		return current, &RefreshError{Code: code, Permanent: code == "invalid_grant"}
+		return current, apperr.Wrap("google_refresh", &RefreshError{Code: code, Permanent: code == "invalid_grant"}, map[string]string{"reason": code})
 	}
 	if token.AccessToken == "" || token.ExpiresIn <= 0 {
-		return current, errors.New("Google OAuth 响应缺少有效 access_token 或 expires_in")
+		return current, apperr.New("google_token_missing", "Google OAuth 响应缺少有效 access_token 或 expires_in")
 	}
 	current.AccessToken = token.AccessToken
 	if token.RefreshToken != "" {
@@ -156,14 +157,14 @@ func rpc(ctx context.Context, client *http.Client, token, method string, body an
 func decodeResponse(client *http.Client, r *http.Request, result any) error {
 	response, err := client.Do(r)
 	if err != nil {
-		return fmt.Errorf("请求 Antigravity 元数据: %w", err)
+		return apperr.Wrap("metadata_request", fmt.Errorf("请求 Antigravity 元数据: %w", err), map[string]string{"detail": err.Error()})
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("Antigravity 元数据接口返回 HTTP %d", response.StatusCode)
+		return apperr.Wrap("metadata_response", fmt.Errorf("Antigravity 元数据接口返回 HTTP %d", response.StatusCode), map[string]string{"status": fmt.Sprint(response.StatusCode)})
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 8<<20)).Decode(result); err != nil {
-		return fmt.Errorf("解析 Antigravity 元数据: %w", err)
+		return apperr.Wrap("metadata_invalid", fmt.Errorf("解析 Antigravity 元数据: %w", err), map[string]string{"detail": err.Error()})
 	}
 	return nil
 }
@@ -183,7 +184,7 @@ func Discover(ctx context.Context, client *http.Client, credential Credential) (
 		return credential, err
 	}
 	if user.ID == "" || user.Email == "" || !user.Verified {
-		return credential, errors.New("Google 未返回已验证的账号身份")
+		return credential, apperr.New("google_unverified", "Google 未返回已验证的账号身份")
 	}
 	var project struct {
 		ID string `json:"cloudaicompanionProject"`
@@ -192,7 +193,7 @@ func Discover(ctx context.Context, client *http.Client, credential Credential) (
 		return credential, err
 	}
 	if project.ID == "" {
-		return credential, errors.New("账号未返回可用的 cloudaicompanionProject，请先在 Antigravity 完成账号初始化")
+		return credential, apperr.New("project_missing", "账号未返回可用的 cloudaicompanionProject，请先在 Antigravity 完成账号初始化")
 	}
 	credential.Identity = Identity{Subject: user.ID, Email: user.Email, ProjectID: project.ID}
 	return credential, nil
@@ -206,7 +207,7 @@ func Models(ctx context.Context, client *http.Client, credential Credential) ([]
 		return nil, err
 	}
 	if result.Models == nil {
-		return nil, errors.New("Antigravity 模型列表缺少 models")
+		return nil, apperr.New("catalog_missing", "Antigravity 模型列表缺少 models")
 	}
 	names := make([]string, 0, len(result.Models))
 	for name := range result.Models {

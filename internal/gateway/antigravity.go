@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Sanjeever/model-confluence/internal/antigravity"
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 	"github.com/Sanjeever/model-confluence/internal/protocol"
 	"github.com/Sanjeever/model-confluence/internal/store"
 )
@@ -23,6 +24,7 @@ type AntigravityImportResult struct {
 }
 
 type AntigravityImportError struct {
+	apperr.Details
 	Email string `json:"email"`
 	Error string `json:"error"`
 }
@@ -34,14 +36,14 @@ func (h *Handler) ImportAntigravityAccounts(ctx context.Context, providerID int6
 		return result, err
 	}
 	if provider.Kind != store.ProviderAntigravityOAuth {
-		return result, errors.New("供应商不是 Antigravity OAuth")
+		return result, apperr.New("wrong_provider", "供应商不是 Antigravity OAuth")
 	}
 	entries, err := antigravity.ParseImport(data)
 	if err != nil {
 		return result, err
 	}
 	if h.antigravityOAuth.ID == "" || h.antigravityOAuth.Secret == "" {
-		return result, errors.New("请配置 MODEL_CONFLUENCE_ANTIGRAVITY_OAUTH_CLIENT_ID 和 MODEL_CONFLUENCE_ANTIGRAVITY_OAUTH_CLIENT_SECRET")
+		return result, apperr.New("oauth_config", "请配置 MODEL_CONFLUENCE_ANTIGRAVITY_OAUTH_CLIENT_ID 和 MODEL_CONFLUENCE_ANTIGRAVITY_OAUTH_CLIENT_SECRET")
 	}
 	for _, entry := range entries {
 		if err := ctx.Err(); err != nil {
@@ -52,14 +54,14 @@ func (h *Handler) ImportAntigravityAccounts(ctx context.Context, providerID int6
 			credential, err = antigravity.Discover(ctx, h.client, credential)
 		}
 		if err == nil && entry.Email != "" && !strings.EqualFold(entry.Email, credential.Email) {
-			err = errors.New("文件邮箱与 Google 返回的账号身份不一致")
+			err = apperr.New("email_mismatch", "文件邮箱与 Google 返回的账号身份不一致")
 		}
 		var key store.UpstreamKey
 		if err == nil {
 			key, err = h.store.ImportAntigravityCredential(providerID, fileName, credential)
 		}
 		if err != nil {
-			result.Errors = append(result.Errors, AntigravityImportError{Email: entry.Email, Error: err.Error()})
+			result.Errors = append(result.Errors, AntigravityImportError{Email: entry.Email, Error: err.Error(), Details: apperr.Describe(err)})
 			continue
 		}
 		result.Accounts = append(result.Accounts, key)

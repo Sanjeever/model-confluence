@@ -170,6 +170,8 @@ The console follows the browser language, selecting Simplified Chinese for Chine
 
 ### 12.1 Sign-in
 
+OAuth validation, asynchronous login status and individual account import failures use the same error codes and parameters as other administrator operations. The loopback callback page provides a brief message in both languages.
+
 Initialize the administrator from a flag or environment variable on an empty database. Persist a password hash. Use Secure, SameSite Strict cookies with an HttpOnly session cookie and readable CSRF cookie. Validate CSRF on writes. Expire sessions after 24 idle hours or seven days total. Password change or offline reset revokes sessions. Limit failures per trusted client address to five in fifteen minutes, in memory, resetting on success. There is no email or browser recovery.
 
 ### 12.2 Navigation

@@ -335,6 +335,8 @@ Chat 流式入口声明支持 usage 时，网关可对上游强制启用 `stream
 
 ### 12.1 登录
 
+OAuth 校验、异步登录状态和账号批量导入的单项失败沿用管理 API 的错误码与参数。回环回调页同时提供中英文结果提示。
+
 - 单管理员密码登录。
 - 会话 Cookie 使用 HttpOnly，CSRF Cookie 供前端读取；两者均使用 Secure、SameSite Strict，并对管理写操作校验 CSRF。
 - 会话 24 小时无操作失效，最长 7 天。

@@ -14,9 +14,9 @@ import {
   DialogTitle,
 } from './ui/dialog'
 import { ErrorNotice } from './console'
-import { api, type Provider } from '../api'
+import { api, errorMessage, type ErrorPayload, type Provider } from '../api'
 
-type LoginStatus = {
+type LoginStatus = ErrorPayload & {
   id: string
   provider_id: number
   url?: string
@@ -29,7 +29,6 @@ type LoginStatus = {
     | 'failed'
     | 'cancelled'
     | 'expired'
-  error?: string
   account_id?: number
 }
 
@@ -155,7 +154,7 @@ export default function OAuthLoginButton({
     close.error?.message ??
     submit.error?.message ??
     status.error?.message ??
-    current?.error ??
+    (current?.error ? errorMessage(current) : undefined) ??
     start.error?.message
   return (
     <>

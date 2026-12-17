@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 	"github.com/Sanjeever/model-confluence/internal/httpx"
 	"github.com/Sanjeever/model-confluence/internal/oauthlogin"
 )
@@ -63,7 +64,7 @@ func (h *Handler) startProviderLogin(w http.ResponseWriter, r *http.Request) {
 		}
 		return func() (int64, error) {
 			if _, err := h.store.ValidateSession(owner); err != nil {
-				return 0, errors.New("管理员会话已失效，请重新登录管理后台")
+				return 0, apperr.New("oauth_owner_expired", "管理员会话已失效，请重新登录管理后台")
 			}
 			return save()
 		}, nil
@@ -74,7 +75,7 @@ func (h *Handler) startProviderLogin(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, oauthlogin.ErrBusy) {
 			code = http.StatusConflict
 		}
-		httpx.WriteJSON(w, code, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, code, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, status)
@@ -129,7 +130,7 @@ func (h *Handler) submitProviderLogin(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, oauthlogin.ErrAlreadyHandled) {
 			code = http.StatusConflict
 		}
-		httpx.WriteJSON(w, code, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, code, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusAccepted, status)

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -37,7 +38,7 @@ type Auth struct {
 func tokenMetadata(token string) (Identity, jwt.MapClaims, error) {
 	claims := jwt.MapClaims{}
 	if _, _, err := jwt.NewParser().ParseUnverified(token, claims); err != nil {
-		return Identity{}, nil, fmt.Errorf("令牌格式无效")
+		return Identity{}, nil, apperr.New("token_invalid", "令牌格式无效")
 	}
 	value := func(m map[string]any, key string) string { v, _ := m[key].(string); return v }
 	account, _ := claims["https://api.openai.com/auth"].(map[string]any)
@@ -53,10 +54,10 @@ func tokenMetadata(token string) (Identity, jwt.MapClaims, error) {
 		i.Email = value(profile, "email")
 	}
 	if i.UserID == "" || i.AccountID == "" {
-		return i, nil, fmt.Errorf("令牌缺少用户或工作区身份")
+		return i, nil, apperr.New("token_identity", "令牌缺少用户或工作区身份")
 	}
 	if fedramp, _ := account["chatgpt_account_is_fedramp"].(bool); fedramp {
-		return i, nil, fmt.Errorf("不支持 FedRAMP 工作区")
+		return i, nil, apperr.New("fedramp_unsupported", "不支持 FedRAMP 工作区")
 	}
 	return i, claims, nil
 }
@@ -70,14 +71,14 @@ func ParseAuth(data []byte) (Auth, error) {
 		LastRefresh *time.Time `json:"last_refresh"`
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
-		return a, fmt.Errorf("auth.json 格式无效: %w", err)
+		return a, apperr.Wrap("auth_json_invalid", fmt.Errorf("auth.json 格式无效: %w", err), map[string]string{"detail": err.Error()})
 	}
 	if file.AuthMode != "" && file.AuthMode != "chatgpt" || file.APIKey != nil && *file.APIKey != "" {
-		return a, fmt.Errorf("仅支持 ChatGPT OAuth auth.json")
+		return a, apperr.New("auth_file_type", "仅支持 ChatGPT OAuth auth.json")
 	}
 	t := file.Tokens
 	if strings.TrimSpace(t.IDToken) == "" || strings.TrimSpace(t.AccessToken) == "" || strings.TrimSpace(t.RefreshToken) == "" {
-		return a, fmt.Errorf("auth.json 缺少必要令牌")
+		return a, apperr.New("auth_file_tokens", "auth.json 缺少必要令牌")
 	}
 	id, _, err := tokenMetadata(t.IDToken)
 	if err != nil {
@@ -88,11 +89,11 @@ func ParseAuth(data []byte) (Auth, error) {
 		return a, err
 	}
 	if access.UserID != id.UserID || access.AccountID != id.AccountID || t.AccountID != "" && t.AccountID != id.AccountID {
-		return a, fmt.Errorf("用户或工作区身份不匹配")
+		return a, apperr.New("identity_mismatch", "用户或工作区身份不匹配")
 	}
 	exp, err := claims.GetExpirationTime()
 	if err != nil || exp == nil {
-		return a, fmt.Errorf("访问令牌缺少有效到期时间")
+		return a, apperr.New("token_expiration", "访问令牌缺少有效到期时间")
 	}
 	if err := json.Unmarshal(data, &a.raw); err != nil {
 		return a, err

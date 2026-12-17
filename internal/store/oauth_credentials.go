@@ -2,15 +2,14 @@ package store
 
 import (
 	"database/sql"
-	"errors"
-	"fmt"
 	"time"
 
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 	"github.com/Sanjeever/model-confluence/internal/codex"
 )
 
-var ErrDuplicateOAuthAccount = errors.New("该用户与工作区已有活动账号")
-var ErrCredentialChanged = errors.New("账号配置或凭据已变化")
+var ErrDuplicateOAuthAccount = apperr.New("oauth_duplicate", "该用户与工作区已有活动账号")
+var ErrCredentialChanged = apperr.New("oauth_changed", "账号配置或凭据已变化")
 
 func ensureOAuthColumns(tx *sql.Tx) error {
 	columns := []struct{ table, name, definition string }{
@@ -46,7 +45,7 @@ func (s *Store) ImportOAuthCredential(providerID int64, fileName string, data []
 		return UpstreamKey{}, err
 	}
 	if kind != ProviderCodexOAuth {
-		return UpstreamKey{}, fmt.Errorf("供应商不支持 OAuth 文件")
+		return UpstreamKey{}, apperr.New("oauth_file_unsupported", "供应商不支持 OAuth 文件")
 	}
 	var count int
 	if err := tx.QueryRow(`SELECT COUNT(*) FROM upstream_keys WHERE oauth_user_id = ? AND oauth_account_id = ? AND archived_at IS NULL`, auth.Identity.UserID, auth.Identity.AccountID).Scan(&count); err != nil {
@@ -152,7 +151,7 @@ func (s *Store) DeleteOAuthCredential(providerID, id int64) error {
 		return err
 	}
 	if kind != ProviderCodexOAuth && kind != ProviderAntigravityOAuth {
-		return fmt.Errorf("供应商不支持 OAuth 文件")
+		return apperr.New("oauth_file_unsupported", "供应商不支持 OAuth 文件")
 	}
 	if _, err := tx.Exec(`DELETE FROM antigravity_credentials WHERE upstream_key_id = ?`, id); err != nil {
 		return err

@@ -14,15 +14,17 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 )
 
 const Lifetime = 5 * time.Minute
 
-var ErrBusy = errors.New("已有待完成的登录，请先完成或取消")
-var ErrNotFound = errors.New("登录会话不存在或已清理")
-var ErrAlreadyHandled = errors.New("登录已处理或过期，请重新发起登录")
-var ErrInvalidCallback = errors.New("回调 URL 无效或与本次登录的回调地址不匹配")
-var ErrStateMismatch = errors.New("登录状态不匹配，请提交本次授权完成后的完整回调 URL")
+var ErrBusy = apperr.New("oauth_busy", "已有待完成的登录，请先完成或取消")
+var ErrNotFound = apperr.New("login_expired", "登录会话不存在或已清理")
+var ErrAlreadyHandled = apperr.New("oauth_handled", "登录已处理或过期，请重新发起登录")
+var ErrInvalidCallback = apperr.New("invalid_callback", "回调 URL 无效或与本次登录的回调地址不匹配")
+var ErrStateMismatch = apperr.New("oauth_state", "登录状态不匹配，请提交本次授权完成后的完整回调 URL")
 
 // Exchange 只执行网络操作；返回的保存操作在取消、超时检查后串行执行。
 type Exchange func(ctx context.Context, code, verifier, redirect string) (func() (int64, error), error)
@@ -35,6 +37,7 @@ type Config struct {
 }
 
 type Status struct {
+	apperr.Details
 	ID         string    `json:"id"`
 	ProviderID int64     `json:"provider_id"`
 	URL        string    `json:"url,omitempty"`
@@ -87,7 +90,7 @@ func (m *Manager) Start(owner string, providerID int64, config Config) (Status, 
 	}
 	redirect, err := url.Parse(config.Redirect)
 	if err != nil || redirect.Scheme != "http" || redirect.Hostname() != "127.0.0.1" || redirect.Port() == "" {
-		return Status{}, errors.New("OAuth 回调必须是带端口的 HTTP IPv4 回环地址")
+		return Status{}, apperr.New("oauth_loopback", "OAuth 回调必须是带端口的 HTTP IPv4 回环地址")
 	}
 	id, err := randomString()
 	if err != nil {
@@ -103,7 +106,7 @@ func (m *Manager) Start(owner string, providerID int64, config Config) (Status, 
 	}
 	listener, err := net.Listen("tcp4", redirect.Host)
 	if err != nil {
-		return Status{}, fmt.Errorf("无法监听 OAuth 回调 %s，请释放该端口: %w", redirect.Host, err)
+		return Status{}, apperr.Wrap("callback_listener", fmt.Errorf("无法监听 OAuth 回调 %s，请释放该端口: %w", redirect.Host, err), map[string]string{"host": redirect.Host, "detail": err.Error()})
 	}
 	redirect.Host = listener.Addr().String()
 	ctx, cancel := context.WithTimeout(context.Background(), Lifetime)
@@ -117,7 +120,7 @@ func (m *Manager) Start(owner string, providerID int64, config Config) (Status, 
 		if err := f.server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
 			m.mu.Lock()
 			if active(f) {
-				m.finishLocked(f, "failed", "OAuth 回调服务停止", 0)
+				m.finishLocked(f, "failed", apperr.New("callback_stopped", "OAuth 回调服务停止"), 0)
 			}
 			m.mu.Unlock()
 		}
@@ -126,7 +129,7 @@ func (m *Manager) Start(owner string, providerID int64, config Config) (Status, 
 		<-ctx.Done()
 		m.mu.Lock()
 		if active(f) {
-			m.finishLocked(f, "expired", "登录已超时，请重新发起", 0)
+			m.finishLocked(f, "expired", apperr.New("login_timeout", "登录已超时，请重新发起"), 0)
 		}
 		m.mu.Unlock()
 	}()
@@ -135,8 +138,12 @@ func (m *Manager) Start(owner string, providerID int64, config Config) (Status, 
 
 func active(f *flow) bool { return f.Status.Status == "pending" || f.Status.Status == "exchanging" }
 
-func (m *Manager) finishLocked(f *flow, status, message string, accountID int64) {
-	f.Status.Status, f.Error, f.AccountID = status, message, accountID
+func (m *Manager) finishLocked(f *flow, status string, err error, accountID int64) {
+	f.Status.Status, f.AccountID = status, accountID
+	if err != nil {
+		f.Error = err.Error()
+		f.Details = apperr.Describe(err)
+	}
 	f.URL, f.state, f.verifier, f.exchange = "", "", "", nil
 	f.cancel()
 	_ = f.listener.Close()
@@ -153,7 +160,7 @@ func (m *Manager) callback(f *flow, w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
-		http.Error(w, ErrInvalidCallback.Error(), 400)
+		http.Error(w, "Invalid callback URL.\n"+ErrInvalidCallback.Error(), 400)
 		return
 	}
 	m.mu.Lock()
@@ -164,14 +171,14 @@ func (m *Manager) callback(f *flow, w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, ErrAlreadyHandled) {
 			status = http.StatusConflict
 		}
-		http.Error(w, err.Error(), status)
+		http.Error(w, "Callback rejected. Return to Model Confluence and restart sign-in.\n"+err.Error(), status)
 		return
 	}
 	if complete == nil {
-		_, _ = w.Write([]byte("授权未完成，请返回模汇。"))
+		_, _ = w.Write([]byte("Authorization incomplete. Return to Model Confluence.\n授权未完成，请返回模汇。"))
 		return
 	}
-	_, _ = w.Write([]byte("授权回调已收到，请返回模汇查看登录结果。"))
+	_, _ = w.Write([]byte("Callback received. Return to Model Confluence to check your sign-in.\n授权回调已收到，请返回模汇查看登录结果。"))
 	go complete()
 }
 
@@ -222,17 +229,17 @@ func (m *Manager) acceptLocked(f *flow, query url.Values) (func(), error) {
 		return nil, ErrInvalidCallback
 	}
 	if issuer := query.Get("iss"); issuer != "" && (f.issuer == "" || issuer != f.issuer) {
-		return nil, errors.New("授权服务 issuer 与本次登录不匹配")
+		return nil, apperr.New("oauth_issuer", "授权服务 issuer 与本次登录不匹配")
 	}
 	if query.Get("error") != "" {
 		if query.Get("code") != "" {
 			return nil, ErrInvalidCallback
 		}
-		m.finishLocked(f, "failed", "授权未完成，请重新登录", 0)
+		m.finishLocked(f, "failed", apperr.New("login_incomplete", "授权未完成，请重新登录"), 0)
 		return nil, nil
 	}
 	if query.Get("code") == "" {
-		return nil, errors.New("回调 URL 缺少授权码")
+		return nil, apperr.New("oauth_missing_code", "回调 URL 缺少授权码")
 	}
 	f.Status.Status = "exchanging"
 	exchange, verifier, redirect, code := f.exchange, f.verifier, f.Redirect, query.Get("code")
@@ -247,19 +254,19 @@ func (m *Manager) complete(f *flow, exchange Exchange, code, verifier, redirect 
 		return
 	}
 	if f.ctx.Err() != nil {
-		m.finishLocked(f, "expired", "登录已超时，请重新发起", 0)
+		m.finishLocked(f, "expired", apperr.New("login_timeout", "登录已超时，请重新发起"), 0)
 		return
 	}
 	if err != nil {
-		m.finishLocked(f, "failed", err.Error(), 0)
+		m.finishLocked(f, "failed", err, 0)
 		return
 	}
 	accountID, err := save()
 	if err != nil {
-		m.finishLocked(f, "failed", err.Error(), 0)
+		m.finishLocked(f, "failed", err, 0)
 		return
 	}
-	m.finishLocked(f, "succeeded", "", accountID)
+	m.finishLocked(f, "succeeded", nil, accountID)
 }
 
 func (m *Manager) Get(owner string, providerID int64, id string) (Status, bool) {
@@ -280,7 +287,7 @@ func (m *Manager) Cancel(owner string, providerID int64, id string) bool {
 		return false
 	}
 	if active(f) {
-		m.finishLocked(f, "cancelled", "登录已取消", 0)
+		m.finishLocked(f, "cancelled", apperr.New("login_cancelled", "登录已取消"), 0)
 	}
 	return true
 }
@@ -291,7 +298,7 @@ func (m *Manager) CancelOwner(owner string) {
 	defer m.mu.Unlock()
 	for _, f := range m.flows {
 		if (owner == "" || f.owner == owner) && active(f) {
-			m.finishLocked(f, "cancelled", "登录已取消", 0)
+			m.finishLocked(f, "cancelled", apperr.New("login_cancelled", "登录已取消"), 0)
 		}
 	}
 }

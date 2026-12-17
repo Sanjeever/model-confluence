@@ -3,11 +3,11 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/Sanjeever/model-confluence/internal/antigravity"
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 )
 
 type AntigravityCredential struct {
@@ -17,7 +17,7 @@ type AntigravityCredential struct {
 
 func credentialDocuments(c antigravity.Credential) ([]byte, []byte, error) {
 	if c.Subject == "" || c.Email == "" || c.ProjectID == "" || c.ClientID == "" || c.AccessToken == "" || c.RefreshToken == "" || c.ExpiresAt.IsZero() {
-		return nil, nil, errors.New("Antigravity 凭据或已验证身份不完整")
+		return nil, nil, apperr.New("invalid_antigravity_identity", "Antigravity 凭据或已验证身份不完整")
 	}
 	metadata, err := json.Marshal(struct {
 		antigravity.Identity
@@ -45,7 +45,7 @@ func (s *Store) ImportAntigravityCredential(providerID int64, fileName string, c
 		return UpstreamKey{}, err
 	}
 	if kind != ProviderAntigravityOAuth {
-		return UpstreamKey{}, errors.New("供应商不是 Antigravity OAuth")
+		return UpstreamKey{}, apperr.New("wrong_provider", "供应商不是 Antigravity OAuth")
 	}
 	var count int
 	if err := tx.QueryRow(`SELECT COUNT(*) FROM antigravity_credentials WHERE subject = ?`, c.Subject).Scan(&count); err != nil {

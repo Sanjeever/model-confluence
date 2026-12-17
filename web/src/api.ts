@@ -1,9 +1,20 @@
 import i18n from './i18n'
 
-type ErrorPayload = {
+export type ErrorPayload = {
   error?: string
   error_code?: string
   error_params?: Record<string, string>
+}
+
+export function errorMessage({
+  error,
+  error_code,
+  error_params,
+}: ErrorPayload) {
+  const key = `error_${error_code}`
+  return error_code && i18n.exists(key)
+    ? i18n.t(key, { replace: error_params })
+    : (error ?? '')
 }
 
 export class APIError extends Error {
@@ -15,11 +26,7 @@ export class APIError extends Error {
   }
 
   override get message() {
-    const { error, error_code, error_params } = this.payload
-    const key = `error_${error_code}`
-    return error_code && i18n.exists(key)
-      ? i18n.t(key, { replace: error_params })
-      : (error ?? '')
+    return errorMessage(this.payload)
   }
 }
 

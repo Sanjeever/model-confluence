@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 )
 
 const LoginRedirect = "http://127.0.0.1:1455/auth/callback"
@@ -35,15 +37,15 @@ func ExchangeLogin(ctx context.Context, client *http.Client, code, verifier, red
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	response, err := client.Do(r)
 	if err != nil {
-		return nil, fmt.Errorf("Codex 登录令牌交换失败: %w", err)
+		return nil, apperr.Wrap("codex_exchange", fmt.Errorf("Codex 登录令牌交换失败: %w", err), map[string]string{"detail": err.Error()})
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("Codex 登录令牌交换返回 HTTP %d，请重新登录", response.StatusCode)
+		return nil, apperr.Wrap("codex_exchange_status", fmt.Errorf("Codex 登录令牌交换返回 HTTP %d，请重新登录", response.StatusCode), map[string]string{"status": fmt.Sprint(response.StatusCode)})
 	}
 	var tokens Tokens
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&tokens); err != nil {
-		return nil, fmt.Errorf("Codex 登录令牌响应格式无效")
+		return nil, apperr.New("codex_login_invalid", "Codex 登录令牌响应格式无效")
 	}
 	data, err := json.Marshal(struct {
 		AuthMode    string    `json:"auth_mode"`
@@ -58,7 +60,7 @@ func ExchangeLogin(ctx context.Context, client *http.Client, code, verifier, red
 		return nil, err
 	}
 	if !auth.ExpiresAt.After(time.Now()) {
-		return nil, fmt.Errorf("Codex 登录令牌已过期，请重新登录")
+		return nil, apperr.New("codex_login_expired", "Codex 登录令牌已过期，请重新登录")
 	}
 	return data, nil
 }

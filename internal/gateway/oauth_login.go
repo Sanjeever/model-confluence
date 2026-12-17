@@ -2,9 +2,9 @@ package gateway
 
 import (
 	"context"
-	"errors"
 
 	"github.com/Sanjeever/model-confluence/internal/antigravity"
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 	"github.com/Sanjeever/model-confluence/internal/codex"
 	"github.com/Sanjeever/model-confluence/internal/oauthlogin"
 	"github.com/Sanjeever/model-confluence/internal/store"
@@ -27,7 +27,7 @@ func (h *Handler) OAuthRelogin(providerID, keyID int64) (oauthlogin.Config, erro
 			}
 		}
 		if revision == 0 {
-			return oauthlogin.Config{}, errors.New("账号不属于此供应商或已删除")
+			return oauthlogin.Config{}, apperr.New("oauth_account_missing", "账号不属于此供应商或已删除")
 		}
 	}
 	switch provider.Kind {
@@ -47,7 +47,7 @@ func (h *Handler) OAuthRelogin(providerID, keyID int64) (oauthlogin.Config, erro
 		}}, nil
 	case store.ProviderAntigravityOAuth:
 		if h.antigravityOAuth.ID == "" || h.antigravityOAuth.Secret == "" {
-			return oauthlogin.Config{}, errors.New("请配置 MODEL_CONFLUENCE_ANTIGRAVITY_OAUTH_CLIENT_ID 和 MODEL_CONFLUENCE_ANTIGRAVITY_OAUTH_CLIENT_SECRET")
+			return oauthlogin.Config{}, apperr.New("oauth_config", "请配置 MODEL_CONFLUENCE_ANTIGRAVITY_OAUTH_CLIENT_ID 和 MODEL_CONFLUENCE_ANTIGRAVITY_OAUTH_CLIENT_SECRET")
 		}
 		return oauthlogin.Config{Redirect: antigravity.LoginRedirect, Issuer: "https://accounts.google.com", Authorize: h.antigravityOAuth.AuthorizationURL, Exchange: func(ctx context.Context, code, verifier, redirect string) (func() (int64, error), error) {
 			credential, err := antigravity.ExchangeLogin(ctx, h.client, h.antigravityOAuth, code, verifier, redirect)
@@ -63,6 +63,6 @@ func (h *Handler) OAuthRelogin(providerID, keyID int64) (oauthlogin.Config, erro
 			}, nil
 		}}, nil
 	default:
-		return oauthlogin.Config{}, errors.New("此供应商不支持浏览器 OAuth 登录")
+		return oauthlogin.Config{}, apperr.New("oauth_unsupported", "此供应商不支持浏览器 OAuth 登录")
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 	"github.com/Sanjeever/model-confluence/internal/codex"
 	"github.com/Sanjeever/model-confluence/internal/gateway"
 	"github.com/Sanjeever/model-confluence/internal/httpx"
@@ -60,19 +61,19 @@ func (h *Handler) uploadAuthFile(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 		result, err := importer.ImportAntigravityAccounts(ctx, id, header.Filename, data)
 		if err != nil {
-			httpx.WriteJSON(w, 400, map[string]string{"error": err.Error()})
+			httpx.WriteJSON(w, 400, apperr.From(err))
 			return
 		}
 		httpx.WriteJSON(w, http.StatusOK, result)
 		return
 	}
 	if _, err := codex.ParseAuth(data); err != nil {
-		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusBadRequest, apperr.From(err))
 		return
 	}
 	key, err := h.store.ImportOAuthCredential(id, header.Filename, data)
 	if errors.Is(err, store.ErrDuplicateOAuthAccount) {
-		httpx.WriteJSON(w, 409, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 409, apperr.From(err))
 		return
 	}
 	if err != nil {

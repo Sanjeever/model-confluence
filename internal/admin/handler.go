@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Sanjeever/model-confluence/internal/apperr"
 	"github.com/Sanjeever/model-confluence/internal/gateway"
 	"github.com/Sanjeever/model-confluence/internal/httpx"
 	"github.com/Sanjeever/model-confluence/internal/oauthlogin"
@@ -171,7 +172,7 @@ func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) overview(w http.ResponseWriter, _ *http.Request) {
 	overview, err := h.store.Overview()
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, overview)
@@ -184,7 +185,7 @@ func (h *Handler) performance(w http.ResponseWriter, r *http.Request) {
 	}
 	performance, err := h.store.PerformanceOverview(createdFrom, createdTo)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, performance)
@@ -193,7 +194,7 @@ func (h *Handler) performance(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
 	health, err := h.store.HealthStatus()
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	cooldowns := []gateway.CandidateCooldown{}
@@ -228,7 +229,7 @@ func (h *Handler) costs(w http.ResponseWriter, r *http.Request) {
 	}
 	usage, err := h.store.UsageBreakdown(createdFrom, createdTo, strings.TrimSpace(r.URL.Query().Get("virtual_model")))
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, usage)
@@ -237,7 +238,7 @@ func (h *Handler) costs(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) modelNames(w http.ResponseWriter, _ *http.Request) {
 	names, err := h.store.VirtualModelNames()
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, names)
@@ -266,7 +267,7 @@ func (h *Handler) listRequests(w http.ResponseWriter, r *http.Request) {
 		UpstreamModel: strings.TrimSpace(q.Get("upstream_model")), InboundProtocol: q.Get("inbound_protocol"), UpstreamProtocol: q.Get("upstream_protocol"),
 	})
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, requests)
@@ -279,7 +280,7 @@ func (h *Handler) requestDetail(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error_code": "request_not_found", "error": "使用记录不存在"})
 			return
 		}
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	if detail.InputTokens == nil && detail.CacheReadTokens == nil && detail.OutputTokens == nil {
@@ -337,7 +338,7 @@ func (h *Handler) listAccessKeys(w http.ResponseWriter, r *http.Request) {
 	}
 	keys, err := h.store.ListAccessKeysPage(page, pageSize, strings.TrimSpace(r.URL.Query().Get("name")), enabled)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, keys)
@@ -346,7 +347,7 @@ func (h *Handler) listAccessKeys(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) listAccessKeyOptions(w http.ResponseWriter, _ *http.Request) {
 	options, err := h.store.ListAccessKeyOptions()
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, options)
@@ -367,7 +368,7 @@ func (h *Handler) createAccessKey(w http.ResponseWriter, r *http.Request) {
 	}
 	key, err := h.store.CreateAccessKey(input.Name, input.ExpiresAt)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusConflict, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, key)
@@ -394,7 +395,7 @@ func (h *Handler) updateAccessKey(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error_code": "access_key_not_found", "error": "访问密钥不存在"})
 			return
 		}
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -470,7 +471,7 @@ func (h *Handler) listProviders(w http.ResponseWriter, r *http.Request) {
 	}
 	providers, err := h.store.ListProvidersPage(page, pageSize, strings.TrimSpace(r.URL.Query().Get("name")), authType, enabled)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, providers)
@@ -479,7 +480,7 @@ func (h *Handler) listProviders(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) listProviderOptions(w http.ResponseWriter, _ *http.Request) {
 	providers, err := h.store.ListProviderOptions()
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, providers)
@@ -497,9 +498,9 @@ func (h *Handler) providerModels(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, sql.ErrNoRows):
 			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error_code": "provider_not_found", "error": "供应商不存在"})
 		case errors.Is(err, gateway.ErrProviderNoEndpoint), errors.Is(err, gateway.ErrProviderNoKey), errors.Is(err, gateway.ErrProviderModelsUnsupported):
-			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			httpx.WriteJSON(w, http.StatusBadRequest, apperr.From(err))
 		default:
-			httpx.WriteJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+			httpx.WriteJSON(w, http.StatusBadGateway, apperr.From(err))
 		}
 		return
 	}
@@ -513,7 +514,7 @@ func (h *Handler) createProvider(w http.ResponseWriter, r *http.Request) {
 	}
 	provider, err := h.store.CreateProvider(input)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusConflict, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, provider)
@@ -583,7 +584,7 @@ func (h *Handler) listModels(w http.ResponseWriter, r *http.Request) {
 	}
 	models, err := h.store.ListVirtualModelsPage(page, pageSize, strings.TrimSpace(r.URL.Query().Get("name")), enabled)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, models)
@@ -596,7 +597,7 @@ func (h *Handler) createModel(w http.ResponseWriter, r *http.Request) {
 	}
 	model, err := h.store.CreateVirtualModel(input)
 	if err != nil {
-		httpx.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusConflict, apperr.From(err))
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, model)
@@ -705,7 +706,7 @@ func (h *Handler) updateEnabled(w http.ResponseWriter, r *http.Request, update f
 			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error_code": "record_not_found", "error": "记录不存在"})
 			return
 		}
-		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -895,7 +896,7 @@ func writeStoreError(w http.ResponseWriter, err error, code, notFound string) {
 		httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error_code": code, "error": notFound})
 		return
 	}
-	httpx.WriteJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+	httpx.WriteJSON(w, http.StatusConflict, apperr.From(err))
 }
 
 func validProtocol(protocol string) bool {

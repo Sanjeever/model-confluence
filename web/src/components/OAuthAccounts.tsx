@@ -3,7 +3,13 @@ import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Loader2, Trash2, Upload } from 'lucide-react'
-import { api, type Provider, type UpstreamKey } from '../api'
+import {
+  api,
+  errorMessage,
+  type ErrorPayload,
+  type Provider,
+  type UpstreamKey,
+} from '../api'
 import DataTable from './DataTable'
 import OAuthLoginButton from './OAuthLoginButton'
 import UpstreamLimits from './UpstreamLimits'
@@ -12,15 +18,15 @@ import { ConfirmButton, ErrorNotice, MetaGrid, displayDate } from './console'
 import { Button } from './ui/button'
 import { Switch } from './ui/switch'
 
+type UploadError = { name: string; error: Error | ErrorPayload }
+
 export default function OAuthAccounts({ provider }: { provider: Provider }) {
   const { t } = useTranslation()
 
   const antigravity = provider.kind === 'antigravity_oauth'
   const input = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
-  const [uploadErrors, setUploadErrors] = useState<
-    Array<{ name: string; error: string }>
-  >([])
+  const [uploadErrors, setUploadErrors] = useState<UploadError[]>([])
   const client = useQueryClient()
   async function refresh() {
     await Promise.all([
@@ -32,7 +38,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
     if (!files) return
     setUploading(true)
     setUploadErrors([])
-    const errors: Array<{ name: string; error: string }> = []
+    const errors: UploadError[] = []
     for (const file of Array.from(files)) {
       const body = new FormData()
       body.append('file', file)
@@ -40,7 +46,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
         if (antigravity) {
           const result = await api<{
             accounts: UpstreamKey[]
-            errors: Array<{ email: string; error: string }>
+            errors: Array<{ email: string } & ErrorPayload>
           }>(`/api/admin/providers/${provider.id}/auth-files`, {
             method: 'POST',
             body,
@@ -48,7 +54,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
           errors.push(
             ...result.errors.map((item) => ({
               name: item.email || file.name,
-              error: item.error,
+              error: item,
             })),
           )
         } else
@@ -57,7 +63,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
             { method: 'POST', body },
           )
       } catch (error) {
-        errors.push({ name: file.name, error: (error as Error).message })
+        errors.push({ name: file.name, error: error as Error })
       }
     }
     setUploadErrors(errors)
@@ -242,7 +248,10 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
       <ErrorNotice error={toggle.error ?? remove.error} />
       {uploadErrors.map((item, index) => (
         <p key={index} role="alert" className="text-xs text-destructive">
-          {item.name} · {item.error}
+          {item.name} ·{' '}
+          {item.error instanceof Error
+            ? item.error.message
+            : errorMessage(item.error)}
         </p>
       ))}
       <DataTable

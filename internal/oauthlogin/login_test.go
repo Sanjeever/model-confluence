@@ -104,6 +104,9 @@ func TestLoginLifecycle(t *testing.T) {
 				current, _ := m.Get("owner", 1, status.ID)
 				if current.Status != "pending" && current.Status != "exchanging" {
 					want := map[string]string{"success": "succeeded", "cancel": "cancelled", "timeout": "expired", "save_error": "failed"}[outcome]
+					if code := map[string]string{"cancel": "login_cancelled", "timeout": "login_timeout"}[outcome]; current.Code != code {
+						t.Fatalf("login error code = %q, want %q", current.Code, code)
+					}
 					if current.Status != want || current.URL != "" {
 						t.Fatalf("unexpected result: %+v", current)
 					}
