@@ -11,29 +11,44 @@ const unauthorizedListeners = new Set<() => void>()
 
 export function onUnauthorized(listener: () => void): () => void {
   unauthorizedListeners.add(listener)
-  return () => { unauthorizedListeners.delete(listener) }
+  return () => {
+    unauthorizedListeners.delete(listener)
+  }
 }
 
 function cookie(name: string): string {
   const prefix = `${name}=`
-  return document.cookie
-    .split(';')
-    .map((item) => item.trim())
-    .find((item) => item.startsWith(prefix))
-    ?.slice(prefix.length) ?? ''
+  return (
+    document.cookie
+      .split(';')
+      .map((item) => item.trim())
+      .find((item) => item.startsWith(prefix))
+      ?.slice(prefix.length) ?? ''
+  )
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
-  if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
+  if (init.body && !(init.body instanceof FormData))
+    headers.set('Content-Type', 'application/json')
   const method = init.method?.toUpperCase() ?? 'GET'
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
     headers.set('X-CSRF-Token', decodeURIComponent(cookie('mc_csrf')))
   }
-  const response = await fetch(path, { ...init, headers, credentials: 'same-origin' })
+  const response = await fetch(path, {
+    ...init,
+    headers,
+    credentials: 'same-origin',
+  })
   if (!response.ok) {
-    const payload = await response.json().catch(() => ({ error: response.statusText })) as { error?: string }
-    if (response.status === 401 && path !== '/api/admin/login' && path !== '/api/admin/session') {
+    const payload = (await response
+      .json()
+      .catch(() => ({ error: response.statusText }))) as { error?: string }
+    if (
+      response.status === 401 &&
+      path !== '/api/admin/login' &&
+      path !== '/api/admin/session'
+    ) {
       unauthorizedListeners.forEach((listener) => listener())
     }
     throw new APIError(response.status, payload.error ?? response.statusText)
@@ -103,7 +118,12 @@ export type AccessKey = {
 
 export type UpstreamKey = {
   file_name?: string
-  oauth_identity?: { user_id: string; account_id: string; email?: string; plan?: string }
+  oauth_identity?: {
+    user_id: string
+    account_id: string
+    email?: string
+    plan?: string
+  }
   antigravity_identity?: { subject: string; email: string; project_id: string }
   access_token_expires_at?: string
   last_refresh?: string
@@ -134,7 +154,10 @@ export type Provider = {
   created_at: string
 }
 
-export type ProviderOption = Pick<Provider, 'id' | 'name' | 'enabled' | 'endpoints' | 'kind'>
+export type ProviderOption = Pick<
+  Provider,
+  'id' | 'name' | 'enabled' | 'endpoints' | 'kind'
+>
 
 export type AccessKeyOption = {
   id: number
@@ -251,7 +274,11 @@ export type AttemptDetail = {
 export type RequestDetail = RequestSummary & {
   replay_of: string
   route_decisions: RouteDecision[] | null
-  routing_events: Array<{ candidate_id: number; key_id: number; action: string }> | null
+  routing_events: Array<{
+    candidate_id: number
+    key_id: number
+    action: string
+  }> | null
   inbound_endpoint: string
   reasoning_effort: string
   request_headers: string
@@ -329,8 +356,21 @@ export type CandidateHealth = {
 }
 
 export type HealthOverview = {
-  candidate_cooldowns: Array<{ candidate_id: number; revision: number; failures: number; recover_at: string; probing: boolean }>
-  model_cooldowns: Array<{ upstream_key_id: number; provider_name: string; account_name: string; upstream_model: string; reason: string; recover_at: string }>
+  candidate_cooldowns: Array<{
+    candidate_id: number
+    revision: number
+    failures: number
+    recover_at: string
+    probing: boolean
+  }>
+  model_cooldowns: Array<{
+    upstream_key_id: number
+    provider_name: string
+    account_name: string
+    upstream_model: string
+    reason: string
+    recover_at: string
+  }>
   keys: UpstreamKeyHealth[]
   candidates: CandidateHealth[]
   unrouted_models: string[]

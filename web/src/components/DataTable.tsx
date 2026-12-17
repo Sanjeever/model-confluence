@@ -160,7 +160,8 @@ export default function DataTable<T>({
                       className={cn(
                         (
                           cell.column.columnDef.meta as
-                            { align?: string } | undefined
+                            | { align?: string }
+                            | undefined
                         )?.align === 'right' && 'text-right tabular-nums',
                       )}
                     >

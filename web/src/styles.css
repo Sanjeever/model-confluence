@@ -1,7 +1,7 @@
-@import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/geist';
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
@@ -38,7 +38,7 @@
   --sidebar-border: #e4e4e7;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   color-scheme: dark;
   --background: #111113;
   --foreground: #f4f4f5;
@@ -71,9 +71,10 @@
 }
 
 @theme inline {
-  --font-sans: "Geist Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-heading: "Geist Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: 'Geist Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-heading:
+    'Geist Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -109,46 +110,143 @@
 }
 
 @layer base {
-  * { @apply border-border outline-ring/50; }
-  html, body, #root { min-height: 100%; }
-  body { @apply m-0 bg-background font-sans text-[13px] text-foreground antialiased; }
-  button, input, textarea, select { font: inherit; }
-  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
-  a, button, input, textarea, select, summary { @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
-  code, pre { @apply font-mono; }
-  ::selection { background: color-mix(in srgb, var(--brand) 18%, transparent); }
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    @apply m-0 bg-background font-sans text-[13px] text-foreground antialiased;
+  }
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+  a,
+  button,
+  input,
+  textarea,
+  select,
+  summary {
+    @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring;
+  }
+  code,
+  pre {
+    @apply font-mono;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--brand) 18%, transparent);
+  }
 }
 
 @layer components {
-  .page-header { @apply mb-5 flex min-h-9 items-center justify-between gap-4; }
-  .filter-bar { @apply mb-4 flex flex-wrap items-center gap-2; }
-  .section-heading { @apply mb-3 text-sm font-semibold; }
-  .section { @apply mt-6; }
-  .metric-strip { @apply mb-6 grid grid-cols-2 divide-x divide-border overflow-hidden rounded-lg border bg-surface lg:grid-cols-4; }
-  .field { @apply space-y-2; }
-  .field-error { @apply mt-1 text-xs text-destructive; }
-  .text-link { @apply underline-offset-4 hover:underline; }
-  .editor-section { @apply border-b py-6 first:pt-0 last:border-b-0; }
-  .payload-pre { @apply m-0 max-h-[60dvh] overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-5; }
+  .page-header {
+    @apply mb-5 flex min-h-9 items-center justify-between gap-4;
+  }
+  .filter-bar {
+    @apply mb-4 flex flex-wrap items-center gap-2;
+  }
+  .section-heading {
+    @apply mb-3 text-sm font-semibold;
+  }
+  .section {
+    @apply mt-6;
+  }
+  .metric-strip {
+    @apply mb-6 grid grid-cols-2 divide-x divide-border overflow-hidden rounded-lg border bg-surface lg:grid-cols-4;
+  }
+  .field {
+    @apply space-y-2;
+  }
+  .field-error {
+    @apply mt-1 text-xs text-destructive;
+  }
+  .text-link {
+    @apply underline-offset-4 hover:underline;
+  }
+  .editor-section {
+    @apply border-b py-6 first:pt-0 last:border-b-0;
+  }
+  .payload-pre {
+    @apply m-0 max-h-[60dvh] overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-5;
+  }
 }
 
-.mc-json-tree { color: var(--foreground); white-space: pre-wrap; overflow-wrap: anywhere; }
-.mc-json-child { padding-left: 18px; }
-.mc-json-tree > .mc-json-child { padding-left: 0; }
-.mc-json-children { margin: 0; padding: 0; list-style: none; }
-.mc-json-label { margin-right: 5px; color: var(--muted-foreground); font-weight: 500; }
-.mc-json-clickable, .mc-json-expander, .mc-json-placeholder { cursor: pointer; }
-.mc-json-expander { display: inline-block; width: 16px; color: var(--muted-foreground); user-select: none; }
-.mc-json-expanded::after { content: "\25BE"; }
-.mc-json-collapsed::after { content: "\25B8"; }
-.mc-json-placeholder::after { content: "…"; color: var(--muted-foreground); }
-.mc-json-punctuation { color: var(--muted-foreground); }
-.mc-json-string { color: var(--success); }
-.mc-json-number { color: var(--brand); }
-.mc-json-boolean { color: var(--info); }
-.mc-json-null { color: var(--muted-foreground); }
-.mc-json-value { color: var(--foreground); }
+.mc-json-tree {
+  color: var(--foreground);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mc-json-child {
+  padding-left: 18px;
+}
+.mc-json-tree > .mc-json-child {
+  padding-left: 0;
+}
+.mc-json-children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mc-json-label {
+  margin-right: 5px;
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.mc-json-clickable,
+.mc-json-expander,
+.mc-json-placeholder {
+  cursor: pointer;
+}
+.mc-json-expander {
+  display: inline-block;
+  width: 16px;
+  color: var(--muted-foreground);
+  user-select: none;
+}
+.mc-json-expanded::after {
+  content: '\25BE';
+}
+.mc-json-collapsed::after {
+  content: '\25B8';
+}
+.mc-json-placeholder::after {
+  content: '…';
+  color: var(--muted-foreground);
+}
+.mc-json-punctuation {
+  color: var(--muted-foreground);
+}
+.mc-json-string {
+  color: var(--success);
+}
+.mc-json-number {
+  color: var(--brand);
+}
+.mc-json-boolean {
+  color: var(--info);
+}
+.mc-json-null {
+  color: var(--muted-foreground);
+}
+.mc-json-value {
+  color: var(--foreground);
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

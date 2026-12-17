@@ -246,7 +246,9 @@ export default function ModelsPage() {
         minWidth={760}
         expanded={(model) => (
           <div className="divide-y">
-            <div className="pb-4"><RouteDiagnostics model={model.name} /></div>
+            <div className="pb-4">
+              <RouteDiagnostics model={model.name} />
+            </div>
             {model.candidates.map((candidate) => (
               <div
                 key={candidate.id}

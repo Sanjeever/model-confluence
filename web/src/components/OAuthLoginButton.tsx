@@ -22,7 +22,12 @@ type LoginStatus = {
   redirect_uri: string
   expires_at: string
   status:
-    'pending' | 'exchanging' | 'succeeded' | 'failed' | 'cancelled' | 'expired'
+    | 'pending'
+    | 'exchanging'
+    | 'succeeded'
+    | 'failed'
+    | 'cancelled'
+    | 'expired'
   error?: string
   account_id?: number
 }
@@ -32,7 +37,13 @@ const isActive = (status: LoginStatus['status']) =>
 const loginPath = (providerID: number, loginID?: string) =>
   `/api/admin/providers/${providerID}/logins${loginID ? `/${loginID}` : ''}`
 
-export default function OAuthLoginButton({ provider, keyID }: { provider: Provider; keyID?: number }) {
+export default function OAuthLoginButton({
+  provider,
+  keyID,
+}: {
+  provider: Provider
+  keyID?: number
+}) {
   const [open, setOpen] = useState(false)
   const [login, setLogin] = useState<LoginStatus | null>(null)
   const [callbackURL, setCallbackURL] = useState('')
@@ -57,7 +68,10 @@ export default function OAuthLoginButton({ provider, keyID }: { provider: Provid
 
   const start = useMutation({
     mutationFn: () =>
-      api<LoginStatus>(loginPath(provider.id), { method: 'POST', ...(keyID ? { body: JSON.stringify({ key_id: keyID }) } : {}) }),
+      api<LoginStatus>(loginPath(provider.id), {
+        method: 'POST',
+        ...(keyID ? { body: JSON.stringify({ key_id: keyID }) } : {}),
+      }),
     onSuccess: (result) => {
       if (!mounted.current) {
         cancelDetached(result)

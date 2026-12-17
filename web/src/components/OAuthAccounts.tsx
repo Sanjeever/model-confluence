@@ -247,29 +247,33 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
         empty="暂无账号"
         minWidth={850}
         expanded={(key) => (
-          <div className="space-y-4"><OAuthLoginButton provider={provider} keyID={key.id} /><MetaGrid
-            items={[
-              {
-                label: antigravity ? 'Google 账号 ID' : '工作区 ID',
-                value: antigravity
-                  ? key.antigravity_identity?.subject
-                  : key.oauth_identity?.account_id,
-              },
-              {
-                label: antigravity ? '项目 ID' : '套餐',
-                value: antigravity
-                  ? key.antigravity_identity?.project_id
-                  : key.oauth_identity?.plan,
-              },
-              {
-                label: '访问令牌到期',
-                value: displayDate(key.access_token_expires_at),
-              },
-              { label: '最近刷新', value: displayDate(key.last_refresh) },
-              { label: '恢复时间', value: displayDate(key.recover_at) },
-              { label: '状态原因', value: key.runtime_reason },
-            ]}
-          /><UpstreamLimits keyID={key.id} /></div>
+          <div className="space-y-4">
+            <OAuthLoginButton provider={provider} keyID={key.id} />
+            <MetaGrid
+              items={[
+                {
+                  label: antigravity ? 'Google 账号 ID' : '工作区 ID',
+                  value: antigravity
+                    ? key.antigravity_identity?.subject
+                    : key.oauth_identity?.account_id,
+                },
+                {
+                  label: antigravity ? '项目 ID' : '套餐',
+                  value: antigravity
+                    ? key.antigravity_identity?.project_id
+                    : key.oauth_identity?.plan,
+                },
+                {
+                  label: '访问令牌到期',
+                  value: displayDate(key.access_token_expires_at),
+                },
+                { label: '最近刷新', value: displayDate(key.last_refresh) },
+                { label: '恢复时间', value: displayDate(key.recover_at) },
+                { label: '状态原因', value: key.runtime_reason },
+              ]}
+            />
+            <UpstreamLimits keyID={key.id} />
+          </div>
         )}
       />
     </div>

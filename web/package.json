@@ -8,6 +8,10 @@
     "check:version": "node ../scripts/version.mjs check",
     "test:version": "node --test ../scripts/version.test.mjs",
     "dev": "vite",
+    "test": "vitest run",
+    "lint": "oxlint src vite.config.ts --deny-warnings",
+    "format": "oxfmt --write src vite.config.ts",
+    "format:check": "oxfmt --check src vite.config.ts",
     "build": "tsc -b && vite build"
   },
   "dependencies": {
@@ -32,13 +36,19 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.20.5",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.0.5",
+    "jsdom": "^31.3.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "shadcn": "^4.23.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
-    "vite": "^8.2.1"
+    "vite": "^8.2.1",
+    "vitest": "^5.1.2"
   }
 }

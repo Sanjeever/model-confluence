@@ -100,7 +100,14 @@ export default function RequestDrawer({
             <div className="shrink-0 border-b px-5 py-4">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <Status value={detail.status} />
-                {detail.replay_of && <Link className="text-link text-xs" to={`/requests/${detail.replay_of}`}>原请求</Link>}
+                {detail.replay_of && (
+                  <Link
+                    className="text-link text-xs"
+                    to={`/requests/${detail.replay_of}`}
+                  >
+                    原请求
+                  </Link>
+                )}
                 <code className="text-sm font-medium">
                   {detail.virtual_model || '未指定模型'}
                 </code>
@@ -129,7 +136,22 @@ export default function RequestDrawer({
                   {detail.error_message}
                 </div>
               )}
-              {!!detail.route_decisions?.length && <details className="mt-3 text-xs"><summary className="w-fit cursor-pointer text-muted-foreground">路由决策</summary><div className="mt-3 space-y-2"><RouteDecisions decisions={detail.route_decisions} />{detail.routing_events?.map((event, index) => <p key={index} className="text-muted-foreground">候选 {event.candidate_id} · 密钥 {event.key_id} · {event.action}</p>)}</div></details>}
+              {!!detail.route_decisions?.length && (
+                <details className="mt-3 text-xs">
+                  <summary className="w-fit cursor-pointer text-muted-foreground">
+                    路由决策
+                  </summary>
+                  <div className="mt-3 space-y-2">
+                    <RouteDecisions decisions={detail.route_decisions} />
+                    {detail.routing_events?.map((event, index) => (
+                      <p key={index} className="text-muted-foreground">
+                        候选 {event.candidate_id} · 密钥 {event.key_id} ·{' '}
+                        {event.action}
+                      </p>
+                    ))}
+                  </div>
+                </details>
+              )}
               <details className="group mt-4">
                 <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground">
                   请求信息
@@ -201,17 +223,31 @@ export default function RequestDrawer({
                   onClick={() => setSelected('response')}
                   icon="out"
                 />
-                <Node label="转换差异" selected={selected === 'diff'} onClick={() => setSelected('diff')} />
-                {!detail.payload_pruned && detail.status !== 'in_progress' && <Node label="调试重放" selected={selected === 'replay'} onClick={() => setSelected('replay')} />}
+                <Node
+                  label="转换差异"
+                  selected={selected === 'diff'}
+                  onClick={() => setSelected('diff')}
+                />
+                {!detail.payload_pruned && detail.status !== 'in_progress' && (
+                  <Node
+                    label="调试重放"
+                    selected={selected === 'replay'}
+                    onClick={() => setSelected('replay')}
+                  />
+                )}
               </nav>
               <div className="min-w-0 overflow-y-auto p-4 sm:p-5">
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <h2 className="text-sm font-semibold">
-                    {selected === 'diff' ? '请求转换差异' : selected === 'replay' ? '调试重放' : attempt
-                      ? `上游尝试 ${attempt.position + 1}`
-                      : selected === 'response'
-                        ? '客户端响应'
-                        : '入站请求'}
+                    {selected === 'diff'
+                      ? '请求转换差异'
+                      : selected === 'replay'
+                        ? '调试重放'
+                        : attempt
+                          ? `上游尝试 ${attempt.position + 1}`
+                          : selected === 'response'
+                            ? '客户端响应'
+                            : '入站请求'}
                   </h2>
                   <Button
                     size="sm"
@@ -222,7 +258,24 @@ export default function RequestDrawer({
                     {reveal ? '遮罩凭据' : '显示凭据'}
                   </Button>
                 </div>
-                {selected === 'diff' ? <div className="space-y-5">{detail.attempts.map((a) => <section key={a.id}><h3 className="mb-3 text-xs font-medium">尝试 {a.position + 1} · {a.provider_name} / {a.upstream_model}</h3><PayloadDiff before={detail.request_body} after={a.request_body} /></section>)}</div> : selected === 'replay' ? <RequestReplay key={detail.id} detail={detail} /> : attempt ? (
+                {selected === 'diff' ? (
+                  <div className="space-y-5">
+                    {detail.attempts.map((a) => (
+                      <section key={a.id}>
+                        <h3 className="mb-3 text-xs font-medium">
+                          尝试 {a.position + 1} · {a.provider_name} /{' '}
+                          {a.upstream_model}
+                        </h3>
+                        <PayloadDiff
+                          before={detail.request_body}
+                          after={a.request_body}
+                        />
+                      </section>
+                    ))}
+                  </div>
+                ) : selected === 'replay' ? (
+                  <RequestReplay key={detail.id} detail={detail} />
+                ) : attempt ? (
                   <AttemptPayload
                     key={attempt.id}
                     attempt={attempt}
