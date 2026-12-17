@@ -3,16 +3,32 @@ package store
 import (
 	"context"
 	"database/sql"
+	"math"
 	"time"
 )
 
 type PerformanceOverview struct {
+	RequestCount        int                       `json:"request_count"`
+	StatusCounts        PerformanceStatusCounts   `json:"status_counts"`
+	SuccessRate         *float64                  `json:"success_rate"`
+	FirstContentLatency PerformanceLatencyStats   `json:"first_content_latency"`
+	TotalLatency        PerformanceLatencyStats   `json:"total_latency"`
+	VirtualModels       []VirtualModelPerformance `json:"virtual_models"`
+	AttentionRequests   []PerformanceRequest      `json:"attention_requests"`
+}
+
+type VirtualModelPerformance struct {
+	VirtualModel        string                  `json:"virtual_model"`
 	RequestCount        int                     `json:"request_count"`
-	StatusCounts        PerformanceStatusCounts `json:"status_counts"`
 	SuccessRate         *float64                `json:"success_rate"`
 	FirstContentLatency PerformanceLatencyStats `json:"first_content_latency"`
-	TotalLatency        PerformanceLatencyStats `json:"total_latency"`
-	AttentionRequests   []PerformanceRequest    `json:"attention_requests"`
+	TPS                 PerformanceTPSStats     `json:"tps"`
+}
+
+type PerformanceTPSStats struct {
+	P50         *float64 `json:"p50"`
+	P95         *float64 `json:"p95"`
+	SampleCount int      `json:"sample_count"`
 }
 
 type PerformanceStatusCounts struct {
@@ -44,7 +60,7 @@ type PerformanceRequest struct {
 }
 
 func (s *Store) PerformanceOverview(ctx context.Context, createdFrom, createdTo time.Time) (PerformanceOverview, error) {
-	result := PerformanceOverview{AttentionRequests: []PerformanceRequest{}}
+	result := PerformanceOverview{AttentionRequests: []PerformanceRequest{}, VirtualModels: []VirtualModelPerformance{}}
 	var terminalCount int
 	err := s.db.QueryRowContext(ctx, `
 SELECT
@@ -71,6 +87,10 @@ WHERE created_at >= ? AND created_at < ?
 		result.SuccessRate = &successRate
 	}
 	result.FirstContentLatency, result.TotalLatency, err = s.performanceLatencyStats(ctx, createdFrom, createdTo)
+	if err != nil {
+		return PerformanceOverview{}, err
+	}
+	result.VirtualModels, err = s.performanceVirtualModels(ctx, createdFrom, createdTo)
 	if err != nil {
 		return PerformanceOverview{}, err
 	}
@@ -130,6 +150,132 @@ GROUP BY metric
 		return PerformanceLatencyStats{}, PerformanceLatencyStats{}, err
 	}
 	return firstContent, total, nil
+}
+
+func (s *Store) performanceVirtualModels(ctx context.Context, createdFrom, createdTo time.Time) ([]VirtualModelPerformance, error) {
+	rows, err := s.db.QueryContext(ctx, `
+SELECT
+  COALESCE(virtual_model, ''),
+  COUNT(*),
+  COALESCE(SUM(status = 'completed'), 0),
+  COALESCE(SUM(status = 'failed'), 0),
+  COALESCE(SUM(status = 'cancelled'), 0)
+FROM requests INDEXED BY idx_requests_performance
+WHERE created_at >= ? AND created_at < ?
+GROUP BY COALESCE(virtual_model, '')
+ORDER BY COUNT(*) DESC, COALESCE(virtual_model, '')
+`, formatTime(createdFrom), formatTime(createdTo))
+	if err != nil {
+		return nil, err
+	}
+	models := make([]VirtualModelPerformance, 0)
+	index := make(map[string]int)
+	for rows.Next() {
+		var item VirtualModelPerformance
+		var completed, failed, cancelled int
+		if err := rows.Scan(&item.VirtualModel, &item.RequestCount, &completed, &failed, &cancelled); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		terminal := completed + failed + cancelled
+		if terminal > 0 {
+			rate := float64(completed) / float64(terminal)
+			item.SuccessRate = &rate
+		}
+		index[item.VirtualModel] = len(models)
+		models = append(models, item)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+
+	metricRows, err := s.db.QueryContext(ctx, `
+WITH samples(virtual_model, metric, value) AS (
+  SELECT COALESCE(virtual_model, ''), 'ttft', CAST(first_content_ms AS REAL)
+  FROM requests INDEXED BY idx_requests_performance
+  WHERE created_at >= ? AND created_at < ? AND status = 'completed' AND first_content_ms IS NOT NULL
+  UNION ALL
+  SELECT
+    COALESCE(virtual_model, ''),
+    'tps',
+    CAST(output_tokens AS REAL) * 1000.0 / (total_ms - first_content_ms)
+  FROM requests INDEXED BY idx_requests_performance
+  WHERE created_at >= ? AND created_at < ?
+    AND status = 'completed' AND stream = 1
+    AND first_content_ms IS NOT NULL
+    AND total_ms IS NOT NULL AND total_ms > first_content_ms
+    AND output_tokens IS NOT NULL AND output_tokens > 0
+), ranked AS (
+  SELECT
+    virtual_model,
+    metric,
+    value,
+    ROW_NUMBER() OVER (PARTITION BY virtual_model, metric ORDER BY value) AS row_number,
+    COUNT(*) OVER (PARTITION BY virtual_model, metric) AS sample_count
+  FROM samples
+)
+SELECT
+  virtual_model,
+  metric,
+  MAX(CASE WHEN row_number = (sample_count + 1) / 2 THEN value END),
+  MAX(CASE WHEN row_number = (95 * sample_count + 99) / 100 THEN value END),
+  MAX(sample_count)
+FROM ranked
+GROUP BY virtual_model, metric
+`, formatTime(createdFrom), formatTime(createdTo), formatTime(createdFrom), formatTime(createdTo))
+	if err != nil {
+		return nil, err
+	}
+	defer metricRows.Close()
+	for metricRows.Next() {
+		var model, metric string
+		var p50, p95 sql.NullFloat64
+		var sampleCount int
+		if err := metricRows.Scan(&model, &metric, &p50, &p95, &sampleCount); err != nil {
+			return nil, err
+		}
+		position, ok := index[model]
+		if !ok {
+			continue
+		}
+		if metric == "ttft" {
+			models[position].FirstContentLatency = PerformanceLatencyStats{
+				P50:         nullableRoundedInt64Pointer(p50),
+				P95:         nullableRoundedInt64Pointer(p95),
+				SampleCount: sampleCount,
+			}
+			continue
+		}
+		models[position].TPS = PerformanceTPSStats{
+			P50:         nullableFloat64Pointer(p50),
+			P95:         nullableFloat64Pointer(p95),
+			SampleCount: sampleCount,
+		}
+	}
+	if err := metricRows.Err(); err != nil {
+		return nil, err
+	}
+	return models, nil
+}
+
+func nullableFloat64Pointer(value sql.NullFloat64) *float64 {
+	if !value.Valid {
+		return nil
+	}
+	converted := value.Float64
+	return &converted
+}
+
+func nullableRoundedInt64Pointer(value sql.NullFloat64) *int64 {
+	if !value.Valid {
+		return nil
+	}
+	converted := int64(math.Round(value.Float64))
+	return &converted
 }
 
 func (s *Store) performanceAttentionRequests(ctx context.Context, createdFrom, createdTo time.Time) ([]PerformanceRequest, error) {

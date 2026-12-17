@@ -99,7 +99,7 @@ VALUES (?, 'completed', ?, 'real', 'provider', ?, '/v1/responses', '', '{}', zer
 		}
 	}
 	empty, err := s.PerformanceOverview(ctx, to.Add(time.Hour), to.Add(2*time.Hour))
-	if err != nil || empty.RequestCount != 0 || empty.SuccessRate != nil || empty.FirstContentLatency.P50 != nil || empty.TotalLatency.P95 != nil || empty.AttentionRequests == nil || len(empty.AttentionRequests) != 0 {
+	if err != nil || empty.RequestCount != 0 || empty.SuccessRate != nil || empty.FirstContentLatency.P50 != nil || empty.TotalLatency.P95 != nil || empty.VirtualModels == nil || len(empty.VirtualModels) != 0 || empty.AttentionRequests == nil || len(empty.AttentionRequests) != 0 {
 		t.Fatalf("empty performance = %+v, %v", empty, err)
 	}
 
@@ -111,11 +111,77 @@ VALUES (?, 'completed', ?, 'real', 'provider', ?, '/v1/responses', '', '{}', zer
 	if _, _, err := s.performanceLatencyStats(cancelled, from, to); !errors.Is(err, context.Canceled) {
 		t.Fatalf("latency cancellation = %v", err)
 	}
+	if _, err := s.performanceVirtualModels(cancelled, from, to); !errors.Is(err, context.Canceled) {
+		t.Fatalf("virtual model performance cancellation = %v", err)
+	}
 	if _, err := s.performanceAttentionRequests(cancelled, from, to); !errors.Is(err, context.Canceled) {
 		t.Fatalf("attention cancellation = %v", err)
 	}
 	if _, err := s.UsageBreakdown(cancelled, from, to, ""); !errors.Is(err, context.Canceled) {
 		t.Fatalf("usage cancellation = %v", err)
+	}
+}
+
+func TestVirtualModelPerformance(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "performance.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	from := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
+	to := from.Add(24 * time.Hour)
+
+	type sample struct {
+		id, model, status string
+		stream            int
+		first, total      any
+		output            any
+	}
+	samples := []sample{
+		{"a-1", "model-a", "completed", 1, 100, 1100, 100},
+		{"a-2", "model-a", "completed", 1, 200, 700, 150},
+		{"a-3", "model-a", "completed", 1, 300, 900, 60},
+		{"a-4", "model-a", "completed", 1, 400, 1400, 120},
+		{"a-5", "model-a", "failed", 1, 1, 10, 999},
+		{"b-1", "model-b", "completed", 0, nil, 1000, 100},
+		{"b-2", "model-b", "completed", 1, 100, 1100, nil},
+		{"b-3", "model-b", "completed", 1, 100, 100, 50},
+		{"b-4", "model-b", "completed", 1, 100, 1100, 0},
+		{"b-5", "model-b", "failed", 1, 1, 10, 10},
+	}
+	for index, item := range samples {
+		if _, err := s.db.Exec(`INSERT INTO requests(id,status,virtual_model,stream,inbound_protocol,inbound_endpoint,client_ip,request_headers,request_body,created_at,first_content_ms,total_ms,output_tokens)
+VALUES (?, ?, ?, ?, ?, '/v1/responses', '', '{}', X'', ?, ?, ?, ?)`, item.id, item.status, item.model, item.stream, protocol.Responses, formatTime(from.Add(time.Duration(index)*time.Minute)), item.first, item.total, item.output); err != nil {
+			t.Fatalf("insert %s: %v", item.id, err)
+		}
+	}
+
+	performance, err := s.PerformanceOverview(context.Background(), from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(performance.VirtualModels) != 2 {
+		t.Fatalf("virtual models = %+v", performance.VirtualModels)
+	}
+	modelA := performance.VirtualModels[0]
+	if modelA.VirtualModel != "model-a" || modelA.RequestCount != 5 || modelA.SuccessRate == nil || *modelA.SuccessRate != 0.8 {
+		t.Fatalf("model-a counts = %+v", modelA)
+	}
+	if modelA.FirstContentLatency.SampleCount != 4 || *modelA.FirstContentLatency.P50 != 200 || *modelA.FirstContentLatency.P95 != 400 {
+		t.Fatalf("model-a ttft = %+v", modelA.FirstContentLatency)
+	}
+	if modelA.TPS.SampleCount != 4 || *modelA.TPS.P50 != 100 || *modelA.TPS.P95 != 300 {
+		t.Fatalf("model-a tps = %+v", modelA.TPS)
+	}
+	modelB := performance.VirtualModels[1]
+	if modelB.VirtualModel != "model-b" || modelB.RequestCount != 5 || modelB.SuccessRate == nil || *modelB.SuccessRate != 0.8 {
+		t.Fatalf("model-b counts = %+v", modelB)
+	}
+	if modelB.FirstContentLatency.SampleCount != 3 || *modelB.FirstContentLatency.P50 != 100 || *modelB.FirstContentLatency.P95 != 100 {
+		t.Fatalf("model-b ttft = %+v", modelB.FirstContentLatency)
+	}
+	if modelB.TPS.SampleCount != 0 || modelB.TPS.P50 != nil || modelB.TPS.P95 != nil {
+		t.Fatalf("model-b tps = %+v", modelB.TPS)
 	}
 }
 
