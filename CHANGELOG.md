@@ -6,6 +6,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-17
+
+[Release notes](docs/releases/1.11.1.md)
+
 ### Added
 
 - Performance shows TTFT and output tokens per second (TPS) by virtual model, and request details show TPS for completed streaming requests.
@@ -101,7 +105,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Preserved omitted tool `strict` settings when converting to Responses and updated Tencent Cloud Token Plan endpoints. Reapply the template to update existing providers.
 
-[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.1...HEAD
+[1.11.1]: https://github.com/Sanjeever/model-confluence/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/Sanjeever/model-confluence/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/Sanjeever/model-confluence/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/Sanjeever/model-confluence/compare/v1.9.10...v1.10.0

@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-17
+
+[发布说明](docs/releases/1.11.1.zh-CN.md)
+
 ### 新增
 
 - 性能监控按虚拟模型展示首内容延迟（TTFT）与输出速度（TPS），请求详情为完成的流式请求显示单条 TPS。
@@ -101,7 +105,8 @@
 
 - 转入 Responses 时保留工具 `strict` 未指定的语义。更新腾讯云 Token Plan 地址，已有供应商需重新应用模板。
 
-[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.1...HEAD
+[1.11.1]: https://github.com/Sanjeever/model-confluence/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/Sanjeever/model-confluence/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/Sanjeever/model-confluence/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/Sanjeever/model-confluence/compare/v1.9.10...v1.10.0
