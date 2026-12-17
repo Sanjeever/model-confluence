@@ -16,6 +16,7 @@ import {
   Menu,
   Moon,
   Monitor,
+  Network,
   Server,
   Settings2,
   Sun,
@@ -66,6 +67,7 @@ const navigation = [
       label: 'performance',
       icon: Activity,
     },
+    { path: '/live-routing', label: 'liveRouting', icon: Network },
     {
       path: '/requests',
       label: 'requestLog',

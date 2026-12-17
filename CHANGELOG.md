@@ -15,6 +15,31 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - The console now bundles Geist Mono for monospaced text.
 
+## [1.10.1] - 2026-12-02
+
+[Release notes](docs/releases/1.10.1.md)
+
+### Added
+
+- Added the OpenCode Go template with three protocol endpoints and session identifiers.
+
+## [1.10.0] - 2026-11-22
+
+[Release notes](docs/releases/1.10.0.md)
+
+### Added
+
+- Live routing shows requests, stages and failover with node filtering.
+- Added the ModelScope provider template.
+
+## [1.9.10] - 2026-11-17
+
+[Release notes](docs/releases/1.9.10.md)
+
+### Fixed
+
+- Improved performance and usage queries and cancelled stale requests on filter changes. Startup creates missing analytics indexes.
+
 ## [1.9.9] - 2026-11-16
 
 [Release notes](docs/releases/1.9.9.md)
@@ -67,7 +92,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Preserved omitted tool `strict` settings when converting to Responses and updated Tencent Cloud Token Plan endpoints. Reapply the template to update existing providers.
 
-[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.9.9...HEAD
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.10.1...HEAD
+[1.10.1]: https://github.com/Sanjeever/model-confluence/compare/v1.10.0...v1.10.1
+[1.10.0]: https://github.com/Sanjeever/model-confluence/compare/v1.9.10...v1.10.0
+[1.9.10]: https://github.com/Sanjeever/model-confluence/compare/v1.9.9...v1.9.10
 [1.9.9]: https://github.com/Sanjeever/model-confluence/compare/v1.9.8...v1.9.9
 [1.9.8]: https://github.com/Sanjeever/model-confluence/compare/v1.9.7...v1.9.8
 [1.9.7]: https://github.com/Sanjeever/model-confluence/compare/v1.9.6...v1.9.7

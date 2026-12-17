@@ -160,7 +160,7 @@ Measure total time from full receipt to the last successful client write or dete
 
 ### 11.5 Retention
 
-Full payloads are retained by default. Configured retention removes expired finished bodies, headers and error details, marks them pruned and preserves structured metrics. Expired minimal security events can be deleted. Skip active work. Explicit administrative cleanup can also delete history in a selected range. Keep independent tool history intact. See [runtime settings](operations.md#runtime-settings).
+Full payloads are retained by default. Configured retention removes expired finished bodies, headers and error details, marks them pruned and preserves structured metrics. Expired minimal security events can be deleted. Skip active work as described in the retention target. See section 17 for the automatic cleanup gap. Explicit administrative cleanup can also delete history in a selected range. Keep independent tool history intact. See [runtime settings](operations.md#runtime-settings).
 
 ## 12. Management console
 
@@ -176,7 +176,11 @@ Initialize the administrator from a flag or environment variable on an empty dat
 
 ### 12.2 Navigation
 
-Provide Performance, Requests, Usage, Upstream health, Providers, Model routes and Access keys. The account menu manages language, appearance, password and sign-out.
+Provide Performance, Live routing, Requests, Usage, Upstream health, Providers, Model routes and Access keys. The account menu manages language, appearance, password and sign-out.
+
+Performance counts requests by creation time, calculates success over finished requests and uses successful samples with measured latency for percentiles. Usage groups reported tokens for successful requests by UTC date and final route. Local date filters can span UTC dates. See [analytics tests](../internal/store/analytics_test.go).
+
+Live routing tracks requests in memory after logging starts, shows the actual upstream after an attempt is recorded and follows failover. Streaming means a semantic text or tool delta was written successfully. Non-streaming requests may receive or aggregate upstream data. Session-protected endpoints return metadata only. Persisted completions appear in the recent list until expiry or deletion. Restart clears this view. See [gateway tests](../internal/gateway/live_routing_test.go) and [API tests](../internal/app/live_routing_test.go).
 
 ### 12.3 Requests
 
@@ -236,7 +240,8 @@ These findings describe current implementation boundaries. Keep the design targe
 | Model list | [Listing](../internal/store/routing.go) selects enabled unarchived models without checking candidate existence. |
 | Error tracing | Authentication and body read errors can precede request ID creation. Read errors may return plain HTTP text. |
 | Finalization | Some post-call writes and status errors remain unchecked. No raw HTTP status line, independent connection time or separate upstream effort field is stored. Ordinary non-streaming calls store raw usage. Ordinary streams and Codex merge metrics. Antigravity retains usageMetadata. Original events remain in unpruned payloads. |
-| Timing | Timing starts before body reading. Stream attempt first content includes earlier routing, conversion and retries. Non-streaming Codex and Antigravity can count upstream semantic events before writing client JSON. |
+| Automatic cleanup | [Retention](../internal/store/retention.go) checks the parent request only. It can prune an unfinished attempt if the parent has ended. [Manual cleanup](../internal/store/storage.go) checks both. |
+| Timing | Attempt first byte is sampled after receiving response headers. Timing starts before body reading. Stream attempt first content includes earlier routing, conversion and retries. Non-streaming Codex and Antigravity can count upstream semantic events before writing client JSON. |
 | Chat usage | Ordinary routes do not consistently filter usage chunks according to client preference. [Codex](../internal/gateway/codex.go) and [Antigravity](../internal/gateway/antigravity.go) implement their own filtering. |
 | Proxies and shutdown | [IP resolution](../internal/httpx/httpx.go) accepts only trusted X-Forwarded-For. [Shutdown](../cmd/model-confluence/main.go) is bounded but process signals do not immediately cancel every request context. |
 

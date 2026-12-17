@@ -56,6 +56,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/admin/logout", h.requireSession(h.requireCSRF(http.HandlerFunc(h.logout))))
 	mux.Handle("POST /api/admin/change-password", h.requireSession(h.requireCSRF(http.HandlerFunc(h.changePassword))))
 	mux.Handle("GET /api/admin/overview", h.requireSession(http.HandlerFunc(h.overview)))
+	mux.Handle("GET /api/admin/live-routing", h.requireSession(http.HandlerFunc(h.liveRouting)))
+	mux.Handle("GET /api/admin/live-routing/catalog", h.requireSession(http.HandlerFunc(h.liveRoutingCatalog)))
 	mux.Handle("GET /api/admin/performance", h.requireSession(http.HandlerFunc(h.performance)))
 	mux.Handle("GET /api/admin/health", h.requireSession(http.HandlerFunc(h.health)))
 	mux.Handle("POST /api/admin/upstream-keys/{id}/reset-runtime", h.requireSession(h.requireCSRF(http.HandlerFunc(h.resetUpstreamKeyRuntime))))
@@ -183,7 +185,7 @@ func (h *Handler) performance(w http.ResponseWriter, r *http.Request) {
 	if !valid {
 		return
 	}
-	performance, err := h.store.PerformanceOverview(createdFrom, createdTo)
+	performance, err := h.store.PerformanceOverview(r.Context(), createdFrom, createdTo)
 	if err != nil {
 		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return
@@ -227,7 +229,7 @@ func (h *Handler) costs(w http.ResponseWriter, r *http.Request) {
 	if !valid {
 		return
 	}
-	usage, err := h.store.UsageBreakdown(createdFrom, createdTo, strings.TrimSpace(r.URL.Query().Get("virtual_model")))
+	usage, err := h.store.UsageBreakdown(r.Context(), createdFrom, createdTo, strings.TrimSpace(r.URL.Query().Get("virtual_model")))
 	if err != nil {
 		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
 		return

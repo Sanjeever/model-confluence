@@ -15,6 +15,31 @@
 
 - 控制台等宽字体改用随程序分发的 Geist Mono。
 
+## [1.10.1] - 2026-12-02
+
+[发布说明](docs/releases/1.10.1.zh-CN.md)
+
+### 新增
+
+- 增加 OpenCode Go 模板，支持三种协议和会话标识转发。
+
+## [1.10.0] - 2026-11-22
+
+[发布说明](docs/releases/1.10.0.zh-CN.md)
+
+### 新增
+
+- 实时路由展示请求流向、阶段和切换记录，可按节点筛选。
+- 增加 ModelScope 供应商模板。
+
+## [1.9.10] - 2026-11-17
+
+[发布说明](docs/releases/1.9.10.zh-CN.md)
+
+### 修复
+
+- 优化性能监控与用量统计查询，切换筛选条件时取消旧请求。升级启动时自动补建统计索引。
+
 ## [1.9.9] - 2026-11-16
 
 [发布说明](docs/releases/1.9.9.zh-CN.md)
@@ -67,7 +92,10 @@
 
 - 转入 Responses 时保留工具 `strict` 未指定的语义。更新腾讯云 Token Plan 地址，已有供应商需重新应用模板。
 
-[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.9.9...HEAD
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.10.1...HEAD
+[1.10.1]: https://github.com/Sanjeever/model-confluence/compare/v1.10.0...v1.10.1
+[1.10.0]: https://github.com/Sanjeever/model-confluence/compare/v1.9.10...v1.10.0
+[1.9.10]: https://github.com/Sanjeever/model-confluence/compare/v1.9.9...v1.9.10
 [1.9.9]: https://github.com/Sanjeever/model-confluence/compare/v1.9.8...v1.9.9
 [1.9.8]: https://github.com/Sanjeever/model-confluence/compare/v1.9.7...v1.9.8
 [1.9.7]: https://github.com/Sanjeever/model-confluence/compare/v1.9.6...v1.9.7

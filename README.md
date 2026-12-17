@@ -11,7 +11,7 @@ A single-administrator AI gateway for private deployments. Route Codex, Claude C
 - Serve `/v1/chat/completions`, `/v1/responses`, `/v1/messages` and `/v1/models`.
 - Preserve same-protocol extensions and convert supported text, SSE, image inputs and client tool calls. Some reasoning output can be converted. See [conversion limits](docs/requirements.md#17-known-gaps-and-compatibility-limits) before relying on multi-turn reasoning.
 - Manage providers, access keys and routes. Use [browser sign-in](docs/operations.md#browser-sign-in) or import credentials for Codex and [experimental Antigravity](docs/operations.md#antigravity-oauth).
-- Trace attempts, compare payloads, inspect usage, latency and health, preview routes and test compatibility. [Replay and storage controls](docs/operations.md#console-and-client-requests) help investigate requests and manage retention.
+- Follow live routing by node and inspect attempts and failover. Compare payloads, review usage, latency and health, preview routes and test compatibility. [Replay and storage controls](docs/operations.md#console-and-client-requests) help investigate requests and manage retention.
 
 ## Download and run
 

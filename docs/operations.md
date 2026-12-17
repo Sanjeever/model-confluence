@@ -87,13 +87,17 @@ Flags override environment variables. Durations use Go syntax such as 10s and 5m
 
 Generation has no total deadline. Heartbeats maintain the downstream connection without resetting the upstream read timeout. They can commit HTTP 200 before content, leaving only SSE to report later errors.
 
-With a retention period, startup and periodic cleanup remove expired finished bodies, headers and error details, mark payloads pruned, retain metadata and usage and delete expired minimal security events. Configured secrets remain. In Requests, choose Storage to inspect space, preview a date range, clear payloads or permanently delete records. Active requests and attempts are skipped. Completed batches remain committed on failure. SQLite reuses space without necessarily shrinking. Tool signature history is independent.
+With a retention period, startup and periodic cleanup use request creation time to identify expired records and remove finished bodies, headers and error details, mark payloads pruned, retain metadata and usage and delete expired minimal security events. Configured secrets remain. In Requests, choose Storage to inspect space, preview a date range, clear payloads or permanently delete records. Active requests and attempts are skipped. Completed batches remain committed on failure. SQLite reuses space without necessarily shrinking. Tool signature history is independent.
 
 With affinity enabled, send the same `X-Session-ID` (up to 512 bytes). Bindings are scoped to access key, candidate configuration revision and protocol. A success renews affinity for one hour. At most 10,000 entries survive until expiry or restart. Candidate priority, tool history constraints and failover still apply. Omit the header for normal rotation. Check real upstream usage for cache effects.
 
 Public `GET /healthz` checks SQLite availability without contacting providers. See [HTTP setup](../internal/app/app.go).
 
 ## Console and client requests
+
+**Live routing** refreshes while visible. Enable **Show idle nodes** to include enabled configurations with no active requests. Select a node to filter and a request ID to inspect its stages, attempts and failover or open its full record. Recently finished shows up to ten requests from the last five minutes in this process.
+
+For OpenCode Go, distinguish conversations with `x-opencode-session` or `X-Session-ID`. Without a session header the gateway derives an identifier from the access key and initial user input. Identical openings can share it. If input cannot be extracted, the gateway uses the request ID.
 
 The login page and administrator menu let you follow the system language or select English or Simplified Chinese. The administrator menu also controls system, light and dark appearance. Browser storage retains these choices across reloads, independently of server backups.
 
@@ -104,6 +108,20 @@ Expand a route to preview protocol, streaming, tools and parallel tool eligibili
 **Compatibility checks** in the model test dialog make real calls. Select a candidate, upstream and inbound protocols and SSE. Text uses one request. Tool checks make two rounds of calls and a final request, echoing arguments without executing external commands. Results include time, actual upstream and request IDs. Timeout is two minutes. A pass applies to that scenario and configuration.
 
 Use **More filters** in Requests to match status, exact provider, virtual model, upstream model and protocols. Upstream conditions match one attempt, including failures before failover. Select a request and timeline entry to inspect payloads. **Conversion diff** compares JSON paths. **Replay** edits the original body and issues a new request under the original key identity with current configuration. It links the two records and preserves Anthropic version and beta and OpenAI beta headers. Never reuse recorded authentication, cookies or proxy origin headers. Replay requires a finished request, retained payload and active key. It has a two-minute timeout and executes no external tools.
+
+### Model API examples
+
+Replace the sample access key and virtual model with your own. On macOS or Linux run the following commands.
+
+```bash
+curl http://127.0.0.1:8080/v1/models \
+  -H "Authorization: Bearer mc_your_access_key"
+
+curl http://127.0.0.1:8080/v1/chat/completions \
+  -H "Authorization: Bearer mc_your_access_key" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"your-virtual-model","messages":[{"role":"user","content":"Hello"}],"stream":false}'
+```
 
 List enabled models with PowerShell.
 
