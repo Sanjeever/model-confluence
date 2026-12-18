@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+## [1.11.2] - 2026-12-18
+
+[发布说明](docs/releases/1.11.2.zh-CN.md)
+
 ### 新增
 
 - 开启会话粘性后，未提供 `X-Session-ID` 时 Codex OAuth 可按原生会话头复用账号。
@@ -118,7 +122,8 @@
 
 - 转入 Responses 时保留工具 `strict` 未指定的语义。更新腾讯云 Token Plan 地址，已有供应商需重新应用模板。
 
-[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.1...HEAD
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.2...HEAD
+[1.11.2]: https://github.com/Sanjeever/model-confluence/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/Sanjeever/model-confluence/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/Sanjeever/model-confluence/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/Sanjeever/model-confluence/compare/v1.10.0...v1.10.1

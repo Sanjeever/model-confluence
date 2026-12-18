@@ -6,6 +6,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+## [1.11.2] - 2026-12-18
+
+[Release notes](docs/releases/1.11.2.md)
+
 ### Added
 
 - Optional Codex OAuth affinity recognizes native session and conversation headers when `X-Session-ID` is absent.
@@ -118,7 +122,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Preserved omitted tool `strict` settings when converting to Responses and updated Tencent Cloud Token Plan endpoints. Reapply the template to update existing providers.
 
-[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.1...HEAD
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.2...HEAD
+[1.11.2]: https://github.com/Sanjeever/model-confluence/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/Sanjeever/model-confluence/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/Sanjeever/model-confluence/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/Sanjeever/model-confluence/compare/v1.10.0...v1.10.1
