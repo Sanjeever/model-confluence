@@ -8,6 +8,7 @@ import (
 )
 
 type streamDecoder struct {
+	passthrough   bool
 	antigravity   antigravityStreamState
 	protocol      string
 	started       bool
@@ -55,8 +56,9 @@ func (d *streamDecoder) decodeChat(data []byte) ([]streamEvent, error) {
 		return []streamEvent{{Kind: streamDone}}, nil
 	}
 	var source struct {
-		ID      string `json:"id"`
-		Model   string `json:"model"`
+		Error   json.RawMessage `json:"error"`
+		ID      string          `json:"id"`
+		Model   string          `json:"model"`
 		Choices []struct {
 			Delta struct {
 				Role             string  `json:"role"`
@@ -77,6 +79,9 @@ func (d *streamDecoder) decodeChat(data []byte) ([]streamEvent, error) {
 	}
 	if err := json.Unmarshal(data, &source); err != nil {
 		return nil, err
+	}
+	if len(source.Error) > 0 && string(source.Error) != "null" {
+		return nil, fmt.Errorf("Chat stream returned an error")
 	}
 	var events []streamEvent
 	if !d.started {
@@ -188,6 +193,9 @@ func (d *streamDecoder) decodeMessages(input SSEEvent) ([]streamEvent, error) {
 			return nil, nil
 		case "tool_use":
 		default:
+			if d.passthrough {
+				return nil, nil
+			}
 			return nil, fmt.Errorf("unsupported Messages stream block %q", source.ContentBlock.Type)
 		}
 		d.hadTools = true
@@ -226,6 +234,9 @@ func (d *streamDecoder) decodeMessages(input SSEEvent) ([]streamEvent, error) {
 			}
 			return nil, nil
 		default:
+			if d.passthrough {
+				return nil, nil
+			}
 			return nil, fmt.Errorf("unsupported Messages stream delta %q", source.Delta.Type)
 		}
 	case "content_block_stop":
@@ -255,6 +266,9 @@ func (d *streamDecoder) decodeMessages(input SSEEvent) ([]streamEvent, error) {
 	case "error":
 		return nil, fmt.Errorf("Messages stream returned an error: %s", input.Data)
 	default:
+		if d.passthrough {
+			return nil, nil
+		}
 		return nil, fmt.Errorf("unsupported Messages stream event %q", eventType)
 	}
 }
@@ -357,7 +371,9 @@ func (d *streamDecoder) decodeResponses(input SSEEvent) ([]streamEvent, error) {
 			callID = d.responseTools[source.OutputIndex]
 		}
 		return []streamEvent{{Kind: streamToolEnd, Index: source.OutputIndex, CallID: callID}}, nil
-	case "response.completed", "response.incomplete", "response.failed":
+	case "response.failed", "response.cancelled":
+		return nil, fmt.Errorf("Responses stream returned %s", eventType)
+	case "response.completed", "response.incomplete":
 		var source struct {
 			Response struct {
 				Status            string `json:"status"`
@@ -374,7 +390,10 @@ func (d *streamDecoder) decodeResponses(input SSEEvent) ([]streamEvent, error) {
 		if d.hadTools {
 			stop = "tool_calls"
 		}
-		if source.Response.Status == "incomplete" && source.Response.IncompleteDetails.Reason == "max_output_tokens" {
+		if source.Response.Status == "failed" || source.Response.Status == "cancelled" {
+			return nil, fmt.Errorf("Responses stream returned %s", source.Response.Status)
+		}
+		if (eventType == "response.incomplete" || source.Response.Status == "incomplete") && source.Response.IncompleteDetails.Reason == "max_output_tokens" {
 			stop = "length"
 		}
 		events := []streamEvent{{Kind: streamFinish, StopReason: stop}}
@@ -385,11 +404,14 @@ func (d *streamDecoder) decodeResponses(input SSEEvent) ([]streamEvent, error) {
 		return events, nil
 	case "error":
 		return nil, fmt.Errorf("Responses stream returned an error: %s", input.Data)
-	case "response.content_part.added", "response.content_part.done", "response.output_text.done", "response.function_call_arguments.done",
+	case "response.metadata", "response.content_part.added", "response.content_part.done", "response.output_text.done", "response.function_call_arguments.done",
 		"response.reasoning_summary_part.added", "response.reasoning_summary_part.done", "response.reasoning_summary_text.done", "response.reasoning_text.done",
 		"response.output_text.annotation.added", "response.output_text.annotation.done":
 		return nil, nil
 	default:
+		if d.passthrough {
+			return nil, nil
+		}
 		return nil, fmt.Errorf("unsupported Responses stream event %q", eventType)
 	}
 }

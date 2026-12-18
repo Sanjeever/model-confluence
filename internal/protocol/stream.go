@@ -78,27 +78,14 @@ type streamEvent struct {
 	Usage      Usage
 }
 
-// NewStreamContentObserver recognizes output events without modifying the
-// original stream or treating provider-specific events as proxy failures.
-func NewStreamContentObserver(source string) func(SSEEvent) bool {
-	decoder := newStreamDecoder(source)
-	return func(event SSEEvent) bool {
-		events, err := decoder.Decode(event)
-		if err != nil {
-			return false
-		}
-		for _, item := range events {
-			switch item.Kind {
-			case streamToolStart:
-				return true
-			case streamText, streamReasoning, streamToolDelta:
-				if item.Delta != "" {
-					return true
-				}
-			}
-		}
-		return false
+func (e streamEvent) content() bool {
+	switch e.Kind {
+	case streamToolStart:
+		return true
+	case streamText, streamReasoning, streamToolDelta:
+		return e.Delta != ""
 	}
+	return false
 }
 
 type StreamConverter struct {
@@ -117,9 +104,7 @@ func NewStreamConverter(from, to, virtualModel string) (*StreamConverter, error)
 	if to != Chat && to != Responses && to != Messages {
 		return nil, fmt.Errorf("unsupported target stream protocol %q", to)
 	}
-	if from == to {
-		return nil, errors.New("stream converter requires different protocols")
-	}
+
 	return &StreamConverter{
 		decoder: newStreamDecoder(from),
 		encoder: newStreamEncoder(to, virtualModel),
@@ -127,6 +112,9 @@ func NewStreamConverter(from, to, virtualModel string) (*StreamConverter, error)
 }
 
 func (c *StreamConverter) Convert(input SSEEvent) (output [][]byte, semantic, done bool, err error) {
+	if c.decoder.protocol == c.encoder.protocol {
+		return c.passthrough(input)
+	}
 	events, err := c.decoder.Decode(input)
 	if err != nil {
 		return nil, false, false, err
@@ -140,7 +128,7 @@ func (c *StreamConverter) Convert(input SSEEvent) (output [][]byte, semantic, do
 			return nil, false, false, err
 		}
 		output = append(output, encoded...)
-		if event.Kind == streamText && event.Delta != "" || event.Kind == streamReasoning && event.Delta != "" && len(encoded) > 0 || event.Kind == streamToolStart || event.Kind == streamToolDelta && event.Delta != "" {
+		if event.content() && len(encoded) > 0 {
 			semantic = true
 		}
 		if event.Kind == streamDone {

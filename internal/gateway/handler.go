@@ -563,7 +563,7 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 		if isCodex {
 			err = h.proxyCodex(w, r.Context(), response, route, inboundProtocol, requestID, attemptID, started, attemptStarted, firstByte, stream, clientWantsStreamUsage(body))
 		} else if requestMeta.Stream {
-			err = h.proxyStream(w, r.Context(), response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, firstByte, stream)
+			err = h.proxyStream(w, r.Context(), response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, firstByte, stream, clientWantsStreamUsage(body))
 		} else {
 			err = h.proxyBuffered(w, response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, firstByte)
 		}
@@ -608,8 +608,8 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 					return
 				}
 			}
-			h.candidateFailed(route.CandidateID, route.CandidateRevision)
 		}
+		h.candidateFailed(route.CandidateID, route.CandidateRevision)
 		index = skipCandidate(routes, index, route.CandidateID)
 		if !h.waitBeforeRetry(r.Context(), &retryIndex, index+1 < len(routes), requestID, started) {
 			return
@@ -752,7 +752,7 @@ func (h *Handler) proxyBuffered(w http.ResponseWriter, response *http.Response, 
 	return nil
 }
 
-func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, response *http.Response, upstreamProtocol, inboundProtocol, virtualModel, requestID string, attemptID int64, started, attemptStarted time.Time, firstByte int64, stream *streamResponse) error {
+func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, response *http.Response, upstreamProtocol, inboundProtocol, virtualModel, requestID string, attemptID int64, started, attemptStarted time.Time, firstByte int64, stream *streamResponse, includeUsage bool) error {
 	var body io.ReadCloser = response.Body
 	if h.streamIdleTimeout > 0 {
 		body = newIdleTimeoutReader(response.Body, h.streamIdleTimeout)
@@ -766,21 +766,12 @@ func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, respon
 	errorMessage := ""
 	clientResponseStatus := response.StatusCode
 	committed := false
-	if upstreamProtocol == inboundProtocol {
-		if !stream.Committed() {
-			copyResponseHeaders(w.Header(), response.Header)
-			w.Header().Del("Content-Length")
-			stream.Commit(w, response.StatusCode)
-		}
-		committed = true
-		status, errorMessage = proxyPassthroughEvents(w, ctx, reader, stream, inboundProtocol, virtualModel, started, &upstreamLog, &firstContent)
+	converter, err := protocol.NewStreamConverter(upstreamProtocol, inboundProtocol, virtualModel)
+	if err != nil {
+		status, errorMessage = "failed", err.Error()
 	} else {
-		converter, err := protocol.NewStreamConverter(upstreamProtocol, inboundProtocol, virtualModel)
-		if err != nil {
-			status, errorMessage = "failed", err.Error()
-		} else {
-			status, errorMessage, committed = proxyConvertedEvents(w, ctx, reader, stream, converter, response.StatusCode, response.Header, started, &upstreamLog, &firstContent)
-		}
+		converter.SetChatUsage(includeUsage)
+		status, errorMessage, committed = proxyConvertedEvents(w, ctx, reader, stream, converter, response.StatusCode, response.Header, started, &upstreamLog, &firstContent)
 	}
 	usage, rawUsage, usageErr := protocol.ExtractUsage(upstreamLog.Bytes(), upstreamProtocol, true)
 	if usageErr != nil && errorMessage == "" {
@@ -816,62 +807,9 @@ func int64Pointer(value *int) *int64 {
 	return &converted
 }
 
-func proxyPassthroughEvents(w http.ResponseWriter, ctx context.Context, reader *bufio.Reader, stream *streamResponse, inboundProtocol, virtualModel string, started time.Time, upstreamLog *bytes.Buffer, firstContent **int64) (string, string) {
-	readCtx, cancelRead := context.WithCancel(ctx)
-	defer cancelRead()
-	lines := readStreamLines(readCtx, reader)
-	hasContent := protocol.NewStreamContentObserver(inboundProtocol)
-	eventStart := 0
-	for {
-		var line []byte
-		var err error
-		select {
-		case result, ok := <-lines:
-			if !ok {
-				return "cancelled", ctx.Err().Error()
-			}
-			line, err = result.line, result.err
-		case <-stream.Heartbeat():
-			if writeErr := stream.WriteHeartbeat(w); writeErr != nil {
-				return "cancelled", writeErr.Error()
-			}
-		case <-ctx.Done():
-			return "cancelled", ctx.Err().Error()
-		}
-		if len(line) > 0 {
-			upstreamLog.Write(line)
-			clientLine := rewriteSSEModel(line, virtualModel)
-			if *firstContent == nil && semanticSSELine(clientLine) {
-				value := time.Since(started).Milliseconds()
-				*firstContent = &value
-			}
-			if writeErr := stream.Write(w, clientLine); writeErr != nil {
-				return "cancelled", writeErr.Error()
-			}
-			if stream.onContent != nil && (bytes.Equal(line, []byte("\n")) || bytes.Equal(line, []byte("\r\n"))) {
-				event, _ := protocol.ReadSSEEvent(bufio.NewReader(bytes.NewReader(upstreamLog.Bytes()[eventStart:])))
-				eventStart = upstreamLog.Len()
-				if hasContent(event) {
-					stream.markContent()
-				}
-			}
-		}
-		if err != nil {
-			if !errors.Is(err, io.EOF) {
-				return "failed", err.Error()
-			}
-			return "completed", ""
-		}
-		select {
-		case <-ctx.Done():
-			return "cancelled", ctx.Err().Error()
-		default:
-		}
-	}
-}
-
 func proxyConvertedEvents(w http.ResponseWriter, ctx context.Context, reader *bufio.Reader, stream *streamResponse, converter *protocol.StreamConverter, responseStatus int, responseHeaders http.Header, started time.Time, upstreamLog *bytes.Buffer, firstContent **int64) (string, string, bool) {
 	committed := false
+	var pending bytes.Buffer
 	readCtx, cancelRead := context.WithCancel(ctx)
 	defer cancelRead()
 	events := readStreamEvents(readCtx, reader)
@@ -897,9 +835,14 @@ func proxyConvertedEvents(w http.ResponseWriter, ctx context.Context, reader *bu
 			if convertErr != nil {
 				return "failed", convertErr.Error(), committed
 			}
-			if *firstContent == nil && semantic {
-				value := time.Since(started).Milliseconds()
-				*firstContent = &value
+			if !committed {
+				for _, chunk := range chunks {
+					pending.Write(chunk)
+				}
+				if !semantic && !done {
+					continue
+				}
+				chunks = [][]byte{pending.Bytes()}
 			}
 			for _, chunk := range chunks {
 				if !stream.Committed() {
@@ -913,7 +856,9 @@ func proxyConvertedEvents(w http.ResponseWriter, ctx context.Context, reader *bu
 					return "cancelled", writeErr.Error(), committed
 				}
 			}
-			if semantic && len(chunks) != 0 {
+			if semantic && len(chunks) > 0 && *firstContent == nil {
+				value := time.Since(started).Milliseconds()
+				*firstContent = &value
 				stream.markContent()
 			}
 			if done {
@@ -921,6 +866,9 @@ func proxyConvertedEvents(w http.ResponseWriter, ctx context.Context, reader *bu
 			}
 		}
 		if err != nil {
+			if ctx.Err() != nil {
+				return "cancelled", ctx.Err().Error(), committed
+			}
 			if !errors.Is(err, io.EOF) {
 				return "failed", err.Error(), committed
 			}
@@ -1144,28 +1092,6 @@ func includeStreamUsage(body []byte) ([]byte, error) {
 	}
 	value["stream_options"] = encoded
 	return json.Marshal(value)
-}
-
-func rewriteSSEModel(line []byte, model string) []byte {
-	prefix := []byte("data:")
-	trimmed := bytes.TrimSpace(line)
-	if !bytes.HasPrefix(trimmed, prefix) {
-		return line
-	}
-	data := bytes.TrimSpace(bytes.TrimPrefix(trimmed, prefix))
-	if bytes.Equal(data, []byte("[DONE]")) {
-		return line
-	}
-	rewritten, err := rewriteModel(data, model)
-	if err != nil {
-		return line
-	}
-	return append(append([]byte("data: "), rewritten...), '\n')
-}
-
-func semanticSSELine(line []byte) bool {
-	value := string(line)
-	return (strings.Contains(value, `"content"`) && !strings.Contains(value, `"content":""`)) || strings.Contains(value, `"tool_calls"`) || strings.Contains(value, `"function_call"`) || strings.Contains(value, `"content_block_delta"`) || strings.Contains(value, `"output_text.delta"`)
 }
 
 func applyProviderHeaders(header http.Header, provider store.Provider, secret string) {

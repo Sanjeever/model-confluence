@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"bytes"
 	"context"
 	"io"
 	"net/http"
@@ -17,23 +16,6 @@ import (
 	"github.com/Sanjeever/model-confluence/internal/protocol"
 	"github.com/Sanjeever/model-confluence/internal/store"
 )
-
-type liveStreamRecorder struct {
-	*httptest.ResponseRecorder
-	sawMetadata bool
-	waiting     chan struct{}
-}
-
-func (w *liveStreamRecorder) Write(p []byte) (int, error) {
-	if bytes.Contains(p, []byte(`"role":"assistant"`)) {
-		w.sawMetadata = true
-	}
-	if w.sawMetadata && w.waiting != nil && bytes.HasPrefix(p, []byte(": keep-alive")) {
-		close(w.waiting)
-		w.waiting = nil
-	}
-	return w.ResponseRecorder.Write(p)
-}
 
 func TestLiveRoutingKeepsRequestThroughFailover(t *testing.T) {
 	t.Run("cancelled", func(t *testing.T) { testLiveRoutingFailover(t, "cancelled") })
@@ -53,6 +35,7 @@ func testLiveRoutingFailover(t *testing.T, terminal string) {
 	}))
 	t.Cleanup(primary.Close)
 
+	waitingForContent := make(chan struct{})
 	sendContent := make(chan struct{})
 	stopStream := make(chan struct{})
 	backup := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -62,6 +45,7 @@ func testLiveRoutingFailover(t *testing.T, terminal string) {
 		}
 		_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[]}}]}\n\n")
 		w.(http.Flusher).Flush()
+		close(waitingForContent)
 		select {
 		case <-sendContent:
 			_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"live\"}}]}\n\n")
@@ -108,8 +92,7 @@ func testLiveRoutingFailover(t *testing.T, terminal string) {
 		`{"model":"virtual","stream":true,"messages":[{"role":"user","content":"private prompt"}]}`,
 	)).WithContext(ctx)
 	req.Header.Set("Authorization", "Bearer "+key.Secret)
-	waitingForContent := make(chan struct{})
-	recorder := &liveStreamRecorder{ResponseRecorder: httptest.NewRecorder(), waiting: waitingForContent}
+	recorder := httptest.NewRecorder()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -120,7 +103,7 @@ func testLiveRoutingFailover(t *testing.T, terminal string) {
 	select {
 	case <-waitingForContent:
 	case <-ctx.Done():
-		t.Fatal("gateway did not forward metadata followed by a heartbeat")
+		t.Fatal("backup did not send metadata")
 	}
 	snapshot := handler.LiveRouting()
 	if len(snapshot.Active) != 1 {

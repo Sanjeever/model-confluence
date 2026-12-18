@@ -152,30 +152,6 @@ func (h *Handler) doUpstream(w http.ResponseWriter, request *http.Request, strea
 	}
 }
 
-type streamLineResult struct {
-	line []byte
-	err  error
-}
-
-func readStreamLines(ctx context.Context, reader *bufio.Reader) <-chan streamLineResult {
-	results := make(chan streamLineResult)
-	go func() {
-		defer close(results)
-		for {
-			line, err := reader.ReadBytes('\n')
-			select {
-			case results <- streamLineResult{line: line, err: err}:
-			case <-ctx.Done():
-				return
-			}
-			if err != nil {
-				return
-			}
-		}
-	}()
-	return results
-}
-
 type streamEventResult struct {
 	event protocol.SSEEvent
 	err   error

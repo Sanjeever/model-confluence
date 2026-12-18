@@ -107,7 +107,7 @@ Same-protocol traffic bypasses the canonical model. Cross-protocol traffic uses 
 
 ## 8. Streaming and cancellation
 
-Buffer headers and initial metadata until the first verified semantic text or tool delta. Flush them together at commitment. Never switch keys or candidates or append another response after commitment. On disconnect cancel upstream immediately, keep partial payloads and mark the request cancelled. The console polls state, current candidate and known timings. Full payloads appear after an attempt ends. There is no live tail or cancel control.
+Buffer headers and metadata until the first text, reasoning or tool content, or a valid end event. A heartbeat can commit HTTP 200 without preventing failover. After content, never append a second upstream response. Require Chat `[DONE]`, Messages `message_stop` or Responses `response.completed` / `response.incomplete`. Premature EOF and upstream error events fail the stream. On disconnect cancel upstream, retain partial payloads and mark the request cancelled.
 
 Codex always uses SSE. Build non-streaming JSON from terminal responses and actual output_item.done events. Accept response.completed and valid response.incomplete results. Treat response.failed, errors and premature EOF as failures. Buffer initial metadata and send heartbeats after commitment. Once committed, report errors in the client protocol and close.
 
@@ -235,14 +235,12 @@ These findings describe current implementation boundaries. Keep the design targe
 | Instructions | Chat rejects mid-history priority changes. Responses may move them to the front. Antigravity checks placement before shared decoding. |
 | Parallel tools | [Chat and Responses](../internal/protocol/request_test.go) preserve the distinction between omitted or null controls and explicit values. Messages disable_parallel_tool_use still lacks bidirectional mapping. |
 | Special tools and IDs | [Tool normalization](../internal/protocol/tools.go) may lose original type context and return function_call. Conversion to Responses shortens call IDs over 64 characters consistently within the request, avoiding collisions. Other IDs can be reused and separate source and target log fields are missing. |
-| Commitment | [Generic proxying](../internal/gateway/handler.go) can commit on response headers for same-protocol SSE or initial encoder output for conversion. [Heartbeats](../internal/gateway/stream_heartbeat.go) may send HTTP headers earlier. Pass-through lacks full protocol validation. Codex and Antigravity have their own terminal checks. |
 | Recovery | Generic 429 honors Retry-After. Generic exhausted keys require reset or replacement. Codex recognizes structured reset times. Classification supports exact nested error.code or error.type and top-level code or type. |
 | Model list | [Listing](../internal/store/routing.go) selects enabled unarchived models without checking candidate existence. |
 | Error tracing | Authentication and body read errors can precede request ID creation. Read errors may return plain HTTP text. |
 | Finalization | Some post-call writes and status errors remain unchecked. No raw HTTP status line, independent connection time or separate upstream effort field is stored. Ordinary non-streaming calls store raw usage. Ordinary streams and Codex merge metrics. Antigravity retains usageMetadata. Original events remain in unpruned payloads. |
 | Automatic cleanup | [Retention](../internal/store/retention.go) checks the parent request only. It can prune an unfinished attempt if the parent has ended. [Manual cleanup](../internal/store/storage.go) checks both. |
 | Timing | Attempt first byte is sampled after receiving response headers. Timing starts before body reading. Stream attempt first content includes earlier routing, conversion and retries. Non-streaming Codex and Antigravity can count upstream semantic events before writing client JSON. |
-| Chat usage | Ordinary routes do not consistently filter usage chunks according to client preference. [Codex](../internal/gateway/codex.go) and [Antigravity](../internal/gateway/antigravity.go) implement their own filtering. |
 | Proxies and shutdown | [IP resolution](../internal/httpx/httpx.go) accepts only trusted X-Forwarded-For. [Shutdown](../cmd/model-confluence/main.go) is bounded but process signals do not immediately cancel every request context. |
 
 ### 17.2 Provider validation limits

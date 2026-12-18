@@ -387,7 +387,7 @@ func TestProxyPassthroughWritesHeartbeatWhileWaitingForFirstEvent(t *testing.T) 
 	defer stream.Close()
 	go func() {
 		<-w.flushed
-		_, _ = io.WriteString(writer, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\n")
+		_, _ = io.WriteString(writer, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n")
 		_ = writer.Close()
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -395,7 +395,11 @@ func TestProxyPassthroughWritesHeartbeatWhileWaitingForFirstEvent(t *testing.T) 
 	var upstreamLog bytes.Buffer
 	var firstContent *int64
 
-	status, message := proxyPassthroughEvents(w, ctx, bufio.NewReader(reader), stream, protocol.Chat, "virtual-model", time.Now(), &upstreamLog, &firstContent)
+	converter, err := protocol.NewStreamConverter(protocol.Chat, protocol.Chat, "virtual-model")
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, message, _ := proxyConvertedEvents(w, ctx, bufio.NewReader(reader), stream, converter, 200, nil, time.Now(), &upstreamLog, &firstContent)
 
 	if status != "completed" || message != "" {
 		t.Fatalf("unexpected result: status=%q message=%q", status, message)
@@ -405,6 +409,43 @@ func TestProxyPassthroughWritesHeartbeatWhileWaitingForFirstEvent(t *testing.T) 
 	contentIndex := strings.Index(body, `"content":"ok"`)
 	if heartbeatIndex < 0 || contentIndex < 0 || heartbeatIndex > contentIndex {
 		t.Fatalf("heartbeat did not precede content: %q", body)
+	}
+}
+
+func TestStreamCommitAndTerminal(t *testing.T) {
+	meta := `data: {"choices":[{"delta":{"role":"assistant","content":null,"tool_calls":[]}}]}` + "\n\n"
+	content := `data: {"choices":[{"delta":{"reasoning_content":"thinking"}}]}` + "\n\n"
+	usage := `data: {"choices":[],"usage":{"completion_tokens":4}}` + "\n\n"
+	for _, tc := range []struct {
+		name, source, target, body string
+		committed, success         bool
+	}{
+		{"metadata EOF", protocol.Chat, protocol.Chat, meta, false, false},
+		{"truncated after reasoning", protocol.Chat, protocol.Chat, meta + content, true, false},
+		{"complete", protocol.Chat, protocol.Chat, meta + content + usage + "data: [DONE]\n\n", true, true},
+		{"chat error", protocol.Chat, protocol.Chat, meta + "data: {\"error\":{}}\n\n", false, false},
+		{"responses failed", protocol.Responses, protocol.Chat, "data: {\"type\":\"response.failed\"}\n\n", false, false},
+		{"extension", protocol.Messages, protocol.Messages, "event: extension\ndata: {\"type\":\"extension\"}\n\ndata: {\"type\":\"message_stop\"}\n\n", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			converter, err := protocol.NewStreamConverter(tc.source, tc.target, "vm")
+			if err != nil {
+				t.Fatal(err)
+			}
+			converter.SetChatUsage(false)
+			stream := newStreamResponse(0)
+			var raw bytes.Buffer
+			var first *int64
+			live := false
+			stream.onContent = func() { live = true }
+			status, _, committed := proxyConvertedEvents(httptest.NewRecorder(), context.Background(), bufio.NewReader(strings.NewReader(tc.body)), stream, converter, 200, nil, time.Now(), &raw, &first)
+			if committed != tc.committed || (status == "completed") != tc.success || raw.String() != tc.body || live != (first != nil) || live != strings.Contains(tc.body, "thinking") {
+				t.Fatalf("status=%s committed=%v live=%v first=%v raw=%s", status, committed, live, first, raw.String())
+			}
+			if !committed && len(stream.Body()) > 0 || bytes.Contains(stream.Body(), []byte("completion_tokens")) || (tc.name == "extension" && string(stream.Body()) != tc.body) {
+				t.Fatalf("unexpected output %s", stream.Body())
+			}
+		})
 	}
 }
 

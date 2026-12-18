@@ -198,7 +198,7 @@ Codex OAuth 使用固定订阅后端，为兼容该后端忽略输出长度、�
 
 普通供应商启用可选 SSE 心跳时，允许在首内容前发送心跳并提前固定 HTTP `200`，以维持等待上游期间的客户端连接。仅发出心跳时，遇到可切换的失败仍可尝试下一个上游。若最终失败，网关以 SSE 错误结束连接。见 [心跳测试](../internal/gateway/handler_test.go)。
 
-普通供应商在首内容前写出上游响应头或元事件的其他提交路径见 [实现缺口](#171-实现缺口)。
+普通供应商透传与转换均按事件判定首内容，包括非空文本、推理增量和工具调用。无内容的合法结束也会写出缓冲事件。Chat 要求 `[DONE]`，Messages 要求 `message_stop`，Responses 要求 `response.completed` 或 `response.incomplete`。提前 EOF 或上游错误事件记为失败。
 
 Codex 上游始终使用 SSE。非流式客户端通过终止 response 和真实 `output_item.done` 聚合 JSON，不以展示摘要重建响应。`response.completed` 及合法的 `response.incomplete` 部分结果可结束请求；`response.failed`、error 或没有终止事件的 EOF 作为失败。Codex 的 created 等元事件缓冲到首内容，心跳在提交后发送；提交前可切换，提交后失败发送客户端协议错误并结束。
 
@@ -480,13 +480,11 @@ OAuth 校验、异步登录状态和账号批量导入的单项失败沿用管�
 | 高优先级历史指令（6.1） | 公共 Chat 解码器拒绝对话中途的 system/developer，Responses 解码器会收集并前移这些指令。Antigravity 在公共解码前已有位置校验。 | [公共转换](../internal/protocol/request.go)、[Antigravity 校验](../internal/protocol/antigravity_request.go) |
 | 工具并行控制（6.1、7） | Chat / Responses 转换已区分 parallel_tool_calls 未提供、null 与显式 false/true，未提供时不补 false。Messages 的 disable_parallel_tool_use 仍未映射，转入 Messages 也不编码对应限制。完整客户端意图保留仍有缺口；同协议透传和 Antigravity 专属校验不走此编码路径。 | [请求解码与编码](../internal/protocol/request.go)、[字段存在性测试](../internal/protocol/request_test.go)、[工具选择](../internal/protocol/tools.go)、[规范模型](../internal/protocol/types.go) |
 | 特殊工具与 ID（6.1、7） | Responses 的 custom / shell / apply_patch 定义可以规范化为具名工具，但响应编码缺少原工具类型上下文，通常返回 function_call，不能保证特殊工具历史还原。跨协议转入 Responses 的请求会将超过 64 字符的调用 ID 映射为请求内短 ID，调用与结果使用同一映射，并避开已有 ID；其他调用 / 响应 ID 仍会复用，仅部分对象生成新 ID；没有独立源 / 目标 ID 日志字段。完整安全 ID 和类型往返要求仍是设计目标。 | [请求转换](../internal/protocol/request.go)、[ID 测试](../internal/protocol/request_test.go)、[工具定义](../internal/protocol/tools.go)、[响应编码](../internal/protocol/response.go)、[流式编码](../internal/protocol/stream_encode.go)、[日志 schema](../internal/store/migrations.go) |
-| 流式提交与协议校验（8、9） | 即使未启用心跳，普通同协议 SSE 收到成功响应头即提交，跨协议在写出首批转换事件时提交，两者都可能早于首内容并失去切换机会。普通同协议逐行透传会把未识别到终止事件的正常 EOF 记为完成。Codex 和 Antigravity 有独立的起始缓冲及终止校验。 | [普通代理](../internal/gateway/handler.go)、[Codex](../internal/gateway/codex.go)、[Antigravity](../internal/gateway/antigravity.go) |
 | 密钥恢复与结构化错误（9） | 普通 429 可按 Retry-After 恢复；普通供应商 quota_exhausted 保持不可用，直至管理员重置或更换密钥，不读取可靠额度恢复信号；Codex 已读取结构化额度恢复时间。错误码读取兼容嵌套 error.code / error.type 及顶层 code / type，仍为精确匹配，不依赖错误文案。 | [错误分类](../internal/gateway/handler.go)、[密钥可用性](../internal/store/routing.go)、[状态重置测试](../internal/store/upstream_keys_test.go) |
 | 模型列表（4） | 管理接口保存模型时要求至少一个候选。列表查询本身仅检查模型启用且未归档，无法过滤来自旧库或其他写入路径的无候选模型。 | [模型列表](../internal/store/routing.go)、[管理接口校验](../internal/admin/handler.go) |
 | 错误追踪（10） | 鉴权失败、请求体读取失败和模型列表错误可能在生成 request_id 之前返回。请求体读取失败统一返回 HTTP 413 和纯文本，未区分超限与其他读取错误。 | [网关鉴权与读取](../internal/gateway/handler.go) |
 | 日志收尾与指标（11、13） | 调用前创建记录失败会阻止上游调用；部分调用后的收尾和状态更新错误未显式处理。日志不保存原始 HTTP 状态行或独立连接耗时，推理强度只有入站值。普通非流式保存原 usage JSON，普通流式及 Codex 保存合并后的标准化指标；Antigravity 保存上游 usageMetadata。原始事件仍在未清理的响应载荷中。 | [普通代理](../internal/gateway/handler.go)、[usage 提取](../internal/protocol/usage.go)、[Antigravity 收尾](../internal/gateway/antigravity.go)、[schema](../internal/store/migrations.go) |
 | 延迟口径（11.4） | request 从读取入站正文前计时，流式 attempt.first_content_ms 复用 request 起点。attempt.first_byte_ms 在收到响应头后采样。Codex / Antigravity 非流式聚合以首个上游语义事件采样，早于客户端收到 JSON。 | [普通代理](../internal/gateway/handler.go)、[Codex](../internal/gateway/codex.go)、[Antigravity](../internal/gateway/antigravity.go) |
-| 客户端流式 usage（11.3） | 普通供应商上游支持时会启用 Chat include_usage，但代理与转换编码没有按客户端是否请求 usage 统一过滤。Codex 与 Antigravity 的 Chat 输出已有相应过滤，不能将普通路径的缺口推广到全部供应商。 | [普通代理](../internal/gateway/handler.go)、[Codex 过滤](../internal/gateway/codex.go)、[Antigravity 过滤](../internal/gateway/antigravity.go) |
 | 可信代理与退出（2、13） | 客户端 IP 解析只处理可信对端的 X-Forwarded-For，尚未支持 Forwarded。进程信号触发有期限的 HTTP Shutdown，但未把进程信号 context 直接作为所有请求 context 的取消源；不能声称信号到来立即取消所有上游。 | [IP 解析](../internal/httpx/httpx.go)、[程序入口](../cmd/model-confluence/main.go) |
 | 自动载荷清理（11.5） | 自动保留期清理只检查父 request 状态。父记录已结束而 attempt 仍为 `in_progress` 时，自动路径仍可能清空载荷。手动预览及清理另有 attempt 状态检查。 | [自动清理](../internal/store/retention.go)、[手动清理](../internal/store/storage.go)、[手动清理测试](../internal/store/logs_test.go) |
 
