@@ -9,6 +9,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ### Fixed
 
 - Generic SSE routes now delay failover commitment until content, detect interrupted streams, measure first content from events and honor Chat usage preferences.
+- Cross-protocol requests reject unsupported fields with JSON paths and preserve explicit Messages parallel tool controls.
 
 ## [1.11.1] - 2026-12-17
 

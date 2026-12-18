@@ -398,7 +398,7 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 		} else if route.UpstreamProtocol == inboundProtocol {
 			upstreamBody, err = rewriteModel(body, route.UpstreamModel)
 		} else {
-			upstreamBody, err = protocol.ConvertRequest(body, inboundProtocol, route.UpstreamProtocol, route.UpstreamModel, routeDefaultMax(route))
+			upstreamBody, ignored, err = protocol.ConvertRequestWithIgnored(body, inboundProtocol, route.UpstreamProtocol, route.UpstreamModel, routeDefaultMax(route))
 		}
 		if err != nil {
 			finishError(http.StatusBadRequest, "invalid_request", err.Error())
@@ -1002,6 +1002,12 @@ func inspectRequest(body []byte, protocol string) (requestMetadata, error) {
 		_ = json.Unmarshal(raw["reasoning"], &reasoning)
 		result.Effort = reasoning.Effort
 	} else if protocol == protocolMessages {
+		var choice struct {
+			Disable *bool `json:"disable_parallel_tool_use"`
+		}
+		if json.Unmarshal(raw["tool_choice"], &choice) == nil && choice.Disable != nil {
+			result.ParallelTools = !*choice.Disable
+		}
 		var outputConfig struct {
 			Effort string `json:"effort"`
 		}

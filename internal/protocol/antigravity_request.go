@@ -1,20 +1,19 @@
 package protocol
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"sort"
+
 	"strings"
 )
 
 var antigravityToolName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$`)
 
-// PrepareAntigravityRequest 在进入宽松的公共解码器前检查本适配器支持的字段。
+// PrepareAntigravityRequest 在进入公共解码器前检查本适配器支持的字段。
 func PrepareAntigravityRequest(body []byte, source, model string, defaultMax, max int) (Request, []string, error) {
 	var ignored []string
-	if err := validateAntigravityInput(body, source, &ignored); err != nil {
+	if err := validateConversionInput(body, source, Antigravity, &ignored); err != nil {
 		return Request{}, nil, err
 	}
 	request, err := DecodeRequest(body, source)
@@ -51,7 +50,7 @@ func PrepareAntigravityRequest(body []byte, source, model string, defaultMax, ma
 			return Request{}, nil, fmt.Errorf("tool_choice 引用了未声明的工具 %q", request.ToolChoice.Name)
 		}
 	}
-	sort.Strings(ignored)
+
 	return request, ignored, nil
 }
 
@@ -178,261 +177,6 @@ func EncodeAntigravityRequest(request Request, project, requestID string) ([]byt
 	return json.Marshal(map[string]any{"project": project, "model": request.Model, "requestId": requestID, "userAgent": "antigravity", "request": inner})
 }
 
-func agObject(raw json.RawMessage, path, allowed string, ignored *[]string) (map[string]json.RawMessage, error) {
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &object); err != nil || object == nil {
-		return nil, fmt.Errorf("%s 必须是 JSON 对象", path)
-	}
-	var unsupported []string
-	for field, value := range object {
-		if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
-			continue
-		}
-		if field == "cache_control" && strings.Contains(" "+allowed+" ", " cache_control ") || field == "prompt_cache_key" && path == "$" {
-			*ignored = append(*ignored, path+"."+field)
-			continue
-		}
-		if !strings.Contains(" "+allowed+" ", " "+field+" ") {
-			unsupported = append(unsupported, path+"."+field)
-		}
-	}
-	if len(unsupported) > 0 {
-		sort.Strings(unsupported)
-		return nil, fmt.Errorf("Antigravity 不支持字段: %s", strings.Join(unsupported, ", "))
-	}
-	return object, nil
-}
-
-func agString(raw json.RawMessage) string {
-	var value string
-	_ = json.Unmarshal(raw, &value)
-	return value
-}
 func agPresent(raw json.RawMessage) bool {
-	return len(raw) > 0 && !bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
-}
-
-func validateAntigravityInput(body []byte, source string, ignored *[]string) error {
-	fields := "model tools tool_choice stream temperature top_p prompt_cache_key"
-	switch source {
-	case Chat:
-		fields += " messages max_tokens max_completion_tokens stop parallel_tool_calls stream_options"
-	case Responses:
-		fields += " input instructions max_output_tokens parallel_tool_calls store"
-	case Messages:
-		fields += " messages system max_tokens stop_sequences"
-	default:
-		return fmt.Errorf("不支持的客户端协议 %s", source)
-	}
-	root, err := agObject(body, "$", fields, ignored)
-	if err != nil {
-		return err
-	}
-	if agPresent(root["store"]) && string(root["store"]) != "false" {
-		return fmt.Errorf("$.store 必须为 false")
-	}
-	if agPresent(root["parallel_tool_calls"]) && string(root["parallel_tool_calls"]) != "true" {
-		return fmt.Errorf("$.parallel_tool_calls: Antigravity 无法保证禁止并行工具调用")
-	}
-	if agPresent(root["stream_options"]) {
-		options, err := agObject(root["stream_options"], "$.stream_options", "include_usage", ignored)
-		if err != nil {
-			return err
-		}
-		if agPresent(options["include_usage"]) && string(options["include_usage"]) != "true" && string(options["include_usage"]) != "false" {
-			return fmt.Errorf("$.stream_options.include_usage 必须为布尔值")
-		}
-	}
-	for _, field := range []string{"instructions", "system"} {
-		if agPresent(root[field]) {
-			if err := agContent(root[field], "$."+field, source, ignored); err != nil {
-				return err
-			}
-		}
-	}
-	messageField := "messages"
-	if source == Responses {
-		messageField = "input"
-	}
-	raw := bytes.TrimSpace(root[messageField])
-	if len(raw) == 0 {
-		return fmt.Errorf("$.%s 不能为空", messageField)
-	}
-	if source != Responses || raw[0] != '"' {
-		var messages []json.RawMessage
-		if err := json.Unmarshal(raw, &messages); err != nil {
-			return fmt.Errorf("$.%s 必须是数组", messageField)
-		}
-		seenContent := false
-		for i, message := range messages {
-			path := fmt.Sprintf("$.%s[%d]", messageField, i)
-			allowed := "role content"
-			if source == Chat {
-				allowed += " tool_calls tool_call_id"
-			}
-			if source == Responses {
-				allowed += " type id call_id name arguments output"
-			}
-			item, err := agObject(message, path, allowed, ignored)
-			if err != nil {
-				return err
-			}
-			role := agString(item["role"])
-			if role == "system" || role == "developer" {
-				if seenContent {
-					return fmt.Errorf("%s.role: 不支持对话中途的 system/developer", path)
-				}
-			} else {
-				seenContent = true
-			}
-			for _, field := range []string{"content", "output"} {
-				if agPresent(item[field]) {
-					if err := agContent(item[field], path+"."+field, source, ignored); err != nil {
-						return err
-					}
-				}
-			}
-			if agPresent(item["tool_calls"]) {
-				var calls []json.RawMessage
-				if err := json.Unmarshal(item["tool_calls"], &calls); err != nil {
-					return err
-				}
-				for j, call := range calls {
-					cp := fmt.Sprintf("%s.tool_calls[%d]", path, j)
-					obj, err := agObject(call, cp, "id type function", ignored)
-					if err != nil {
-						return err
-					}
-					if _, err := agObject(obj["function"], cp+".function", "name arguments", ignored); err != nil {
-						return err
-					}
-				}
-			}
-		}
-	}
-	if agPresent(root["tools"]) {
-		var tools []json.RawMessage
-		if err := json.Unmarshal(root["tools"], &tools); err != nil {
-			return err
-		}
-		for i, raw := range tools {
-			path := fmt.Sprintf("$.tools[%d]", i)
-			allowed := "type name description parameters strict"
-			if source == Chat {
-				allowed = "type function"
-			}
-			if source == Messages {
-				allowed = "type name description input_schema cache_control"
-			}
-			tool, err := agObject(raw, path, allowed, ignored)
-			if err != nil {
-				return err
-			}
-			if source == Chat {
-				tool, err = agObject(tool["function"], path+".function", "name description parameters strict", ignored)
-				if err != nil {
-					return err
-				}
-			}
-			if agPresent(tool["strict"]) && string(tool["strict"]) != "true" && string(tool["strict"]) != "false" {
-				return fmt.Errorf("%s.strict 必须为布尔值", path)
-			}
-		}
-	}
-	if choice := bytes.TrimSpace(root["tool_choice"]); agPresent(choice) && choice[0] != '"' {
-		allowed := "type name"
-		if source == Chat {
-			allowed = "type function"
-		}
-		object, err := agObject(choice, "$.tool_choice", allowed, ignored)
-		if err != nil {
-			return err
-		}
-		if source == Chat && agPresent(object["function"]) {
-			function, err := agObject(object["function"], "$.tool_choice.function", "name", ignored)
-			if err != nil {
-				return err
-			}
-			if agString(function["name"]) == "" {
-				return fmt.Errorf("$.tool_choice.function.name 不能为空")
-			}
-		}
-		kind := agString(object["type"])
-		if source == Messages {
-			if kind != "auto" && kind != "any" && kind != "none" && kind != "tool" {
-				return fmt.Errorf("$.tool_choice.type 不受支持")
-			}
-			if kind == "tool" && agString(object["name"]) == "" {
-				return fmt.Errorf("$.tool_choice.name 不能为空")
-			}
-		} else {
-			if kind != "function" {
-				return fmt.Errorf("$.tool_choice.type 必须为 function")
-			}
-			if source == Responses && agString(object["name"]) == "" || source == Chat && !agPresent(object["function"]) {
-				return fmt.Errorf("$.tool_choice 缺少工具名称")
-			}
-		}
-	}
-	if source == Messages && len(bytes.TrimSpace(root["tool_choice"])) > 0 && bytes.TrimSpace(root["tool_choice"])[0] == '"' {
-		return fmt.Errorf("$.tool_choice 必须是对象")
-	}
-	return nil
-}
-
-func agContent(raw json.RawMessage, path, source string, ignored *[]string) error {
-	raw = bytes.TrimSpace(raw)
-	if !agPresent(raw) || raw[0] == '"' {
-		return nil
-	}
-	var blocks []json.RawMessage
-	if err := json.Unmarshal(raw, &blocks); err != nil {
-		return fmt.Errorf("%s 必须是文本或内容数组", path)
-	}
-	for i, raw := range blocks {
-		bp := fmt.Sprintf("%s[%d]", path, i)
-		var header struct {
-			Type string `json:"type"`
-		}
-		if err := json.Unmarshal(raw, &header); err != nil {
-			return err
-		}
-		fields := "type"
-		switch header.Type {
-		case "text", "input_text", "output_text":
-			fields += " text cache_control"
-		case "image_url":
-			fields += " image_url"
-		case "input_image":
-			fields += " image_url detail"
-		case "image":
-			fields += " source cache_control"
-		case "tool_use":
-			fields += " id name input cache_control"
-		case "tool_result":
-			fields += " tool_use_id content is_error cache_control"
-		default:
-			return fmt.Errorf("%s.type: Antigravity 不支持 %q", bp, header.Type)
-		}
-		block, err := agObject(raw, bp, fields, ignored)
-		if err != nil {
-			return err
-		}
-		if header.Type == "image_url" {
-			if _, err := agObject(block["image_url"], bp+".image_url", "url detail", ignored); err != nil {
-				return err
-			}
-		}
-		if header.Type == "image" {
-			if _, err := agObject(block["source"], bp+".source", "type media_type data url", ignored); err != nil {
-				return err
-			}
-		}
-		if header.Type == "tool_result" {
-			if err := agContent(block["content"], bp+".content", source, ignored); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	return fieldPresent(raw)
 }

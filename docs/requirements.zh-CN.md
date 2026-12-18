@@ -157,7 +157,7 @@ Responses 转换保持无状态，避免让供应商会话标识变成网关隐�
 
 ### 6.3 严格转换与供应商例外
 
-跨协议只接受明确支持的字段。任何非空未知字段或不支持字段都在调用上游前返回 `400`，错误中列出 JSON 路径；值为 `null` 视为未设置。同协议透传未知字段。
+跨协议只接受明确支持的字段。未知或不支持的非 null 字段在上游调用前返回 `400` 和 JSON 路径。工具 schema 与参数内部由工具定义。[字段校验](../internal/protocol/validate_request.go) 在转入 Messages 时拒绝 `strict:true`，并行工具控制与 `disable_parallel_tool_use` 反向映射。同协议透传未知字段。
 
 普通供应商只有以下两类非语义信息允许在跨协议时丢弃，并且必须在需求和日志中可见：
 
@@ -473,12 +473,9 @@ OAuth 校验、异步登录状态和账号批量导入的单项失败沿用管�
 
 | 概念 / 设计依据 | 当前实现与处理边界 | 代码 / 测试依据 |
 | --- | --- | --- |
-| 未知字段与严格转换（6.3、7） | 公共跨协议解码器没有统一拒绝非空未知字段；已知状态字段和部分不支持模态会报错，不代表校验完整。Antigravity 已在公共解码前按允许字段集合校验，管理 API 也严格解码，不能将公共转换器的缺口推广到这些路径。 | [公共转换](../internal/protocol/request.go)、[Antigravity 校验及测试](../internal/protocol/antigravity_test.go)、[管理 JSON](../internal/httpx/httpx.go) |
 | 输出 Token 上限（6.1） | 普通供应商未执行客户端超限拒绝；默认值只在跨协议转到 Messages 且客户端未给值时填充，同协议 Messages 不走该填充。Antigravity 已填充默认值并拒绝非正数或超限值；Codex 忽略输出长度属于 6.3 节明确例外。 | [请求转换](../internal/protocol/request.go)、[Antigravity 请求](../internal/protocol/antigravity_request.go)、[网关](../internal/gateway/handler.go) |
-| 明文推理与历史（6.1–6.3） | 响应侧支持明文推理输出转换，不能声称完整 thinking 往返。跨协议请求仅 Messages→Chat 保留明文 thinking；Chat 解码忽略历史 `reasoning_content`，Responses 历史 reasoning item 会被拒绝，编码到 Responses / Messages 不保留 reasoning 块。同协议绕过规范模型，保留这些字段的语义。 | [请求转换](../internal/protocol/request.go)、[响应转换](../internal/protocol/response.go)、[thinking 测试](../internal/protocol/stream_test.go) |
-| 受保护思考与 Messages 兼容（6.3） | Messages 请求/响应转换不保留 signature、redacted_thinking，流式 signature_delta 被忽略；thinking / tool_use / tool_result 的部分字段类型使用宽松解码，不能保证均在调用前报错。Responses 只提取明文 reasoning summary，不解析 encrypted_content。不伪造受保护字段，亦不承诺加密思考可转换。 | [请求](../internal/protocol/request.go)、[响应](../internal/protocol/response.go)、[流式解码](../internal/protocol/stream_decode.go)、[兼容测试](../internal/protocol/stream_test.go) |
-| 高优先级历史指令（6.1） | 公共 Chat 解码器拒绝对话中途的 system/developer，Responses 解码器会收集并前移这些指令。Antigravity 在公共解码前已有位置校验。 | [公共转换](../internal/protocol/request.go)、[Antigravity 校验](../internal/protocol/antigravity_request.go) |
-| 工具并行控制（6.1、7） | Chat / Responses 转换已区分 parallel_tool_calls 未提供、null 与显式 false/true，未提供时不补 false。Messages 的 disable_parallel_tool_use 仍未映射，转入 Messages 也不编码对应限制。完整客户端意图保留仍有缺口；同协议透传和 Antigravity 专属校验不走此编码路径。 | [请求解码与编码](../internal/protocol/request.go)、[字段存在性测试](../internal/protocol/request_test.go)、[工具选择](../internal/protocol/tools.go)、[规范模型](../internal/protocol/types.go) |
+| 明文推理与历史（6.1–6.3） | 跨协议请求仅 Messages→Chat 保留明文 thinking。拒绝 Chat 历史 `reasoning_content`、Responses reasoning item 和受保护的思考内容。响应展示不保证历史往返。 | [请求校验](../internal/protocol/validate_request.go) |
+| 受保护思考与 Messages 兼容（6.3） | Messages 响应转换不保留 signature、redacted_thinking 和 signature_delta。Responses 只提取明文 reasoning summary，不解析 encrypted_content。 | [流式解码](../internal/protocol/stream_decode.go) |
 | 特殊工具与 ID（6.1、7） | Responses 的 custom / shell / apply_patch 定义可以规范化为具名工具，但响应编码缺少原工具类型上下文，通常返回 function_call，不能保证特殊工具历史还原。跨协议转入 Responses 的请求会将超过 64 字符的调用 ID 映射为请求内短 ID，调用与结果使用同一映射，并避开已有 ID；其他调用 / 响应 ID 仍会复用，仅部分对象生成新 ID；没有独立源 / 目标 ID 日志字段。完整安全 ID 和类型往返要求仍是设计目标。 | [请求转换](../internal/protocol/request.go)、[ID 测试](../internal/protocol/request_test.go)、[工具定义](../internal/protocol/tools.go)、[响应编码](../internal/protocol/response.go)、[流式编码](../internal/protocol/stream_encode.go)、[日志 schema](../internal/store/migrations.go) |
 | 密钥恢复与结构化错误（9） | 普通 429 可按 Retry-After 恢复；普通供应商 quota_exhausted 保持不可用，直至管理员重置或更换密钥，不读取可靠额度恢复信号；Codex 已读取结构化额度恢复时间。错误码读取兼容嵌套 error.code / error.type 及顶层 code / type，仍为精确匹配，不依赖错误文案。 | [错误分类](../internal/gateway/handler.go)、[密钥可用性](../internal/store/routing.go)、[状态重置测试](../internal/store/upstream_keys_test.go) |
 | 模型列表（4） | 管理接口保存模型时要求至少一个候选。列表查询本身仅检查模型启用且未归档，无法过滤来自旧库或其他写入路径的无候选模型。 | [模型列表](../internal/store/routing.go)、[管理接口校验](../internal/admin/handler.go) |

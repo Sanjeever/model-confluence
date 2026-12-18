@@ -167,14 +167,14 @@ func encodeResponsesToolChoice(choice ToolChoice) any {
 	}
 }
 
-func encodeMessagesToolChoice(choice ToolChoice) any {
+func encodeMessagesToolChoice(choice ToolChoice) map[string]any {
 	switch choice.Mode {
 	case "auto", "none":
-		return map[string]string{"type": choice.Mode}
+		return map[string]any{"type": choice.Mode}
 	case "required":
-		return map[string]string{"type": "any"}
+		return map[string]any{"type": "any"}
 	case "tool":
-		return map[string]string{"type": "tool", "name": choice.Name}
+		return map[string]any{"type": "tool", "name": choice.Name}
 	default:
 		return nil
 	}

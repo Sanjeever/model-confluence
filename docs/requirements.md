@@ -93,7 +93,7 @@ Exclude audio, video, files, structured output, JSON Schema response formats, ho
 
 ### 6.3 Strict conversion and provider exceptions
 
-Reject unsupported or unknown non-null fields before forwarding with HTTP 400 and JSON paths. Treat null as unset. Ordinary conversion may omit source-only version or beta headers and cache hints such as `cache_control` and `prompt_cache_key`. Log these omissions, preserve them on pass-through and use real upstream usage. Never fabricate thinking, signatures, redacted blocks or encrypted content. Reject explicit reasoning requests the target cannot represent.
+Reject unsupported or unknown non-null fields before forwarding with HTTP 400 and JSON paths. Treat null as unset. [Field validation](../internal/protocol/validate_request.go) leaves tool schemas and arguments opaque. Conversion to Messages rejects `strict:true` and maps explicit parallel controls inversely to `disable_parallel_tool_use`. Preserve source-only version and beta headers and cache hints on pass-through. In conversion log ignored cache paths and retain original headers for review. Never fabricate protected reasoning.
 
 For Groq Chat Completions on `api.groq.com`, adapt assistant history from `reasoning_content` to `reasoning`, preferring an existing value. Modify the selected upstream copy only. Preserve the original for logging and fallback. See [gateway tests](../internal/gateway/handler_test.go).
 
@@ -228,12 +228,9 @@ These findings describe current implementation boundaries. Keep the design targe
 
 | Area | Current behavior and evidence |
 | --- | --- |
-| Unknown fields | [Common conversion](../internal/protocol/request.go) does not consistently reject unknown non-null fields. [Antigravity](../internal/protocol/antigravity_test.go) uses an allowlist and [admin JSON](../internal/httpx/httpx.go) rejects unknown fields. |
 | Output limits | Generic routes do not reject all over-limit requests. Only conversion to Messages supplies the missing default. [Antigravity](../internal/protocol/antigravity_request.go) defaults and checks limits. Codex intentionally ignores them. |
-| Reasoning | Plain output conversion does not guarantee round trips. Only Messages to Chat preserves plain thinking in converted request history. Chat drops historical reasoning_content during decoding. Responses reasoning items are rejected and Messages or Responses encoding drops reasoning blocks. Same-protocol traffic bypasses the canonical model. |
-| Protected content | [Messages conversion](../internal/protocol/stream_decode.go) omits signatures, redacted thinking and signature deltas. Some thinking and tool fields decode permissively. Responses extracts plain summaries, leaving encrypted content uninterpreted. |
-| Instructions | Chat rejects mid-history priority changes. Responses may move them to the front. Antigravity checks placement before shared decoding. |
-| Parallel tools | [Chat and Responses](../internal/protocol/request_test.go) preserve the distinction between omitted or null controls and explicit values. Messages disable_parallel_tool_use still lacks bidirectional mapping. |
+| Reasoning | Requests preserve plain Messages thinking when converting to Chat. Cross-protocol validation rejects historical Chat `reasoning_content`, Responses reasoning items and protected thinking. Displayable output does not guarantee a round trip. |
+| Protected content | Messages response conversion omits signatures, redacted thinking and signature deltas. Responses extracts plain summaries, leaving encrypted content uninterpreted. |
 | Special tools and IDs | [Tool normalization](../internal/protocol/tools.go) may lose original type context and return function_call. Conversion to Responses shortens call IDs over 64 characters consistently within the request, avoiding collisions. Other IDs can be reused and separate source and target log fields are missing. |
 | Recovery | Generic 429 honors Retry-After. Generic exhausted keys require reset or replacement. Codex recognizes structured reset times. Classification supports exact nested error.code or error.type and top-level code or type. |
 | Model list | [Listing](../internal/store/routing.go) selects enabled unarchived models without checking candidate existence. |

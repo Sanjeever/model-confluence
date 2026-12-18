@@ -10,9 +10,18 @@ import (
 )
 
 func ConvertRequest(body []byte, from, to, upstreamModel string, defaultMaxOutputTokens int) ([]byte, error) {
+	converted, _, err := ConvertRequestWithIgnored(body, from, to, upstreamModel, defaultMaxOutputTokens)
+	return converted, err
+}
+
+func ConvertRequestWithIgnored(body []byte, from, to, upstreamModel string, defaultMaxOutputTokens int) ([]byte, []string, error) {
+	var ignored []string
+	if err := validateConversionInput(body, from, to, &ignored); err != nil {
+		return nil, nil, err
+	}
 	request, err := DecodeRequest(body, from)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	request.Model = upstreamModel
 	if to == Responses && from != Responses {
@@ -25,7 +34,8 @@ func ConvertRequest(body []byte, from, to, upstreamModel string, defaultMaxOutpu
 	if request.MaxOutputTokens == nil && to == Messages {
 		request.MaxOutputTokens = &defaultMaxOutputTokens
 	}
-	return EncodeRequest(request, to)
+	converted, err := EncodeRequest(request, to)
+	return converted, ignored, err
 }
 
 func DecodeRequest(body []byte, protocol string) (Request, error) {
@@ -322,6 +332,18 @@ func decodeMessagesRequest(body []byte) (Request, error) {
 		return Request{}, err
 	}
 	request.ToolChoice = decodeMessagesToolChoice(source.ToolChoice)
+	if fieldPresent(source.ToolChoice) {
+		var choice struct {
+			Disable *bool `json:"disable_parallel_tool_use"`
+		}
+		if err := json.Unmarshal(source.ToolChoice, &choice); err != nil {
+			return Request{}, fmt.Errorf("$.tool_choice.disable_parallel_tool_use: %w", err)
+		}
+		if choice.Disable != nil {
+			request.ParallelToolCallsSet = true
+			request.ParallelToolCalls = !*choice.Disable
+		}
+	}
 	return request, nil
 }
 
@@ -510,7 +532,14 @@ func encodeMessagesRequest(request Request) ([]byte, error) {
 		}
 		result["tools"] = tools
 	}
-	if choice := encodeMessagesToolChoice(request.ToolChoice); choice != nil {
+	choice := encodeMessagesToolChoice(request.ToolChoice)
+	if len(request.Tools) > 0 && (request.ParallelToolCallsSet || request.ParallelToolCalls) && request.ToolChoice.Mode != "none" {
+		if choice == nil {
+			choice = map[string]any{"type": "auto"}
+		}
+		choice["disable_parallel_tool_use"] = !request.ParallelToolCalls
+	}
+	if choice != nil {
 		result["tool_choice"] = choice
 	}
 	if request.Effort != "" {

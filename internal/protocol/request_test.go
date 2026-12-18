@@ -10,6 +10,33 @@ import (
 
 const testImageDataURL = "data:image/png;base64,iVBORw0KGgo="
 
+func TestStrictConversionPaths(t *testing.T) {
+	for _, tc := range []struct{ source, target, body, path string }{
+		{Chat, Responses, `{"model":"m","messages":[],"response_format":{"type":"json_object"}}`, "$.response_format"},
+		{Chat, Messages, `{"model":"m","messages":[],"tools":[{"type":"function","function":{"name":"f","strict":true}}]}`, "$.tools[0].function.strict"},
+		{Chat, Responses, `{"model":"m","messages":[{"role":"assistant","reasoning_content":"x"}]}`, "$.messages[0].reasoning_content"},
+		{Responses, Chat, `{"model":"m","input":[{"role":"user","content":"x"},{"role":"developer","content":"later"}]}`, "$.input[1].role"},
+		{Messages, Chat, `{"model":"m","messages":[{"role":"assistant","content":[{"type":"thinking","signature":"secret","thinking":"x"}]}]}`, "$.messages[0].content[0].signature"},
+	} {
+		if _, err := ConvertRequest([]byte(tc.body), tc.source, tc.target, "real", 10); err == nil || !strings.Contains(err.Error(), tc.path) {
+			t.Errorf("want %s got %v", tc.path, err)
+		}
+	}
+}
+func TestMessagesParallelConversion(t *testing.T) {
+	body := []byte(`{"model":"m","extra":null,"tools":[{"name":"f","input_schema":{"type":"object","properties":{"custom":{}}},"cache_control":{}}],"tool_choice":{"type":"any","disable_parallel_tool_use":true},"messages":[{"role":"user","content":"x"}]}`)
+	for _, target := range []string{Chat, Responses} {
+		raw, ignored, err := ConvertRequestWithIgnored(body, Messages, target, "m", 100)
+		if err != nil || !strings.Contains(string(raw), `"parallel_tool_calls":false`) || !reflect.DeepEqual(ignored, []string{"$.tools[0].cache_control"}) {
+			t.Fatalf("%s %v %v", raw, ignored, err)
+		}
+		back, err := ConvertRequest(raw, target, Messages, "m", 100)
+		if err != nil || !strings.Contains(string(back), `"disable_parallel_tool_use":true`) {
+			t.Fatalf("%s %v", back, err)
+		}
+	}
+}
+
 func TestParallelToolControlPresence(t *testing.T) {
 	for _, from := range []string{Chat, Responses} {
 		to := Responses

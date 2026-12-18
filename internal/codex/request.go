@@ -50,9 +50,12 @@ func PrepareRequest(body []byte, source, model string) ([]byte, []string, error)
 		if err != nil {
 			return nil, nil, err
 		}
-		converted, err := protocol.ConvertRequest(data, source, protocol.Responses, model, 0)
+		converted, paths, err := protocol.ConvertRequestWithIgnored(data, source, protocol.Responses, model, 0)
 		if err != nil {
 			return nil, nil, err
+		}
+		for _, path := range paths {
+			ignored[path] = true
 		}
 		raw = nil
 		if err := json.Unmarshal(converted, &raw); err != nil {
