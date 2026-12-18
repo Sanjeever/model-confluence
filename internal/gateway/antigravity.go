@@ -326,7 +326,7 @@ func (h *Handler) proxyAntigravity(w http.ResponseWriter, ctx context.Context, r
 			for _, chunk := range chunks {
 				pending.Write(chunk)
 			}
-			if semantic || done || stream.Committed() {
+			if semantic || done || stream.contentSent {
 				if !stream.Committed() {
 					w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 					w.Header().Set("X-Accel-Buffering", "no")
@@ -383,7 +383,7 @@ func (h *Handler) proxyAntigravity(w http.ResponseWriter, ctx context.Context, r
 		}
 		return fmt.Errorf("%w: %v", errAntigravityLogging, logErr)
 	}
-	if status == "failed" && (stream == nil || !stream.Committed()) {
+	if status == "failed" && (stream == nil || !stream.contentSent) {
 		return err
 	}
 	clientStatus := 200

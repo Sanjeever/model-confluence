@@ -131,7 +131,7 @@ func (h *Handler) proxyCodex(w http.ResponseWriter, ctx context.Context, respons
 			for _, chunk := range chunks {
 				pending.Write(chunk)
 			}
-			if semantic || state.Done || stream.Committed() {
+			if semantic || state.Done || stream.contentSent {
 				if !stream.Committed() {
 					copyResponseHeaders(w.Header(), response.Header)
 					w.Header().Del("Content-Length")
@@ -186,7 +186,7 @@ func (h *Handler) proxyCodex(w http.ResponseWriter, ctx context.Context, respons
 	if logErr := h.completeAttempt(requestID, result, err); logErr != nil {
 		return fmt.Errorf("记录 Codex 响应失败: %w", logErr)
 	}
-	if err != nil && status != "cancelled" && (stream == nil || !stream.Committed()) {
+	if err != nil && status != "cancelled" && (stream == nil || !stream.contentSent) {
 		return err
 	}
 	if err != nil && status == "failed" {

@@ -240,6 +240,66 @@ func TestCodex401RetryAttempts(t *testing.T) {
 	}
 }
 
+func TestHeartbeatAllowsFailoverAcrossProviders(t *testing.T) {
+	flushed := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		switch r.URL.Path {
+		case "/first":
+			select {
+			case <-flushed:
+			case <-r.Context().Done():
+				return
+			}
+			io.WriteString(w, `data: {"type":"response.created","response":{"id":"discard_first"}}`+"\n\n")
+		case "/responses":
+			io.WriteString(w, `data: {"type":"response.created","response":{"id":"discard_second"}}`+"\n\n")
+		case "/last":
+			io.WriteString(w, codexTextStream())
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+	h, s, _ := codexGateway(t, server, false)
+	models, err := s.ListVirtualModels()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := models[0].Candidates[0]
+	generic := func(name string) store.CreateCandidateInput {
+		p, err := s.CreateProvider(store.CreateProviderInput{Name: name, AuthType: "bearer", Endpoints: map[string]string{protocol.Responses: server.URL + "/" + name}, Keys: []store.CreateUpstreamKeyInput{{Secret: "test"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return store.CreateCandidateInput{ProviderID: p.ID, UpstreamModel: "real", DefaultMaxOutputTokens: 64, MaxOutputTokens: 512, Protocols: []store.CandidateProtocol{{Protocol: protocol.Responses, SupportsStream: true}}}
+	}
+	if err := s.UpdateVirtualModel(models[0].ID, store.CreateVirtualModelInput{Name: "virtual", Candidates: []store.CreateCandidateInput{generic("first"), {ID: old.ID, ProviderID: old.ProviderID, UpstreamModel: old.UpstreamModel, Protocols: old.Protocols}, generic("last")}}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	r := httptest.NewRequestWithContext(ctx, "POST", "/v1/responses", strings.NewReader(`{"model":"virtual","input":"hi","stream":true}`))
+	w := &recordingResponseWriter{header: make(http.Header), flushed: flushed}
+	h.generateAuthorized(w, r, protocol.Responses, nil, "test")
+	detail, err := s.RequestDetail(w.Header().Get("X-Request-ID"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail.Status != "completed" || len(detail.Attempts) != 3 || !strings.Contains(w.body.String(), "hello") || strings.Contains(w.body.String(), "discard_") || strings.Contains(w.body.String(), `"model":"real"`) {
+		t.Fatalf("failover: %s %d %s", detail.Status, len(detail.Attempts), w.body.String())
+	}
+	for _, a := range detail.Attempts[:2] {
+		if a.Status != "failed" || a.FirstContentMS != nil || a.Diagnostics == nil || a.Diagnostics.FailureStage != "upstream_stream" {
+			t.Fatalf("bad interrupted attempt: %+v", a)
+		}
+	}
+	last := detail.Attempts[2]
+	if last.Diagnostics == nil || last.Diagnostics.TerminalEvent != "response.completed" || last.Diagnostics.UsageStatus != "reported" || last.FirstContentMS == nil || detail.FirstContentMS == nil || *last.FirstContentMS >= *detail.FirstContentMS {
+		t.Fatalf("final attempt %+v", last)
+	}
+}
+
 func TestCodexCommitBoundaryAndErrors(t *testing.T) {
 	for _, afterContent := range []bool{false, true} {
 		t.Run(fmt.Sprintf("committed=%t", afterContent), func(t *testing.T) {

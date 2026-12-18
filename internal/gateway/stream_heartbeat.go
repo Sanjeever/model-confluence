@@ -17,14 +17,16 @@ import (
 var errClientStreamWrite = errors.New("write client stream")
 
 type streamResponse struct {
-	ticker    *time.Ticker
-	committed bool
-	status    int
-	body      bytes.Buffer
-	onContent func()
+	ticker      *time.Ticker
+	committed   bool
+	contentSent bool
+	status      int
+	body        bytes.Buffer
+	onContent   func()
 }
 
 func (r *streamResponse) markContent() {
+	r.contentSent = true
 	if r.onContent != nil {
 		r.onContent()
 		r.onContent = nil

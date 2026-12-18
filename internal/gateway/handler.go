@@ -565,6 +565,10 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 		} else {
 			err = h.proxyBuffered(w, response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, diagnostics)
 		}
+		if errors.Is(err, errStreamFailedAfterContent) {
+			h.candidateFailed(route.CandidateID, route.CandidateRevision)
+			return
+		}
 		if errors.Is(err, errCodexResponseFinished) {
 			return
 		}
@@ -574,7 +578,7 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 		}
 		invalidResponseErr = err
 		if isCodex {
-			if stream != nil && stream.Committed() {
+			if stream != nil && stream.contentSent {
 				h.finishStreamError(w, inboundProtocol, requestID, started, stream, "upstream_error", err.Error())
 				return
 			}
@@ -751,6 +755,8 @@ func (h *Handler) proxyBuffered(w http.ResponseWriter, response *http.Response, 
 	return nil
 }
 
+var errStreamFailedAfterContent = errors.New("stream failed after content")
+
 func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, response *http.Response, upstreamProtocol, inboundProtocol, virtualModel, requestID string, attemptID int64, started, attemptStarted time.Time, diagnostics *store.AttemptDiagnostics, stream *streamResponse, includeUsage bool) error {
 	var body io.ReadCloser = response.Body
 	if h.streamIdleTimeout > 0 {
@@ -764,6 +770,9 @@ func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, respon
 	status := "completed"
 	errorMessage := ""
 	clientResponseStatus := response.StatusCode
+	if stream.Committed() {
+		clientResponseStatus = stream.Status()
+	}
 	committed := false
 	converter, err := protocol.NewStreamConverter(upstreamProtocol, inboundProtocol, virtualModel)
 	if err != nil {
@@ -787,6 +796,9 @@ func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, respon
 		clientResponseStatus = stream.Status()
 	}
 	h.completeRequest(requestResult(requestID, status, clientResponseStatus, marshalHeaders(w.Header()), stream.Body(), firstContent, total, errorMessage, usage))
+	if status == "failed" {
+		return errStreamFailedAfterContent
+	}
 	return nil
 }
 
