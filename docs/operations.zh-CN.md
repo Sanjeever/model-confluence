@@ -83,7 +83,7 @@ docker compose up -d
 
 设置保留天数后，服务在启动时及后台定期按请求创建时间清理过期载荷。需要按时间范围预览、清空载荷或永久删除记录时，使用「使用记录 → 存储管理」。保留范围与分批清理规则见 [载荷生命周期](requirements.zh-CN.md#115-载荷生命周期)。
 
-开启 `--session-affinity` 后，在同一会话的请求中发送相同的 `X-Session-ID`，最多 512 字节。密钥选择规则见 [上游密钥](requirements.zh-CN.md#33-上游密钥)。
+开启 `--session-affinity` 后，在同一会话的请求中发送相同的 `X-Session-ID`，最多 512 字节。未提供时，Codex OAuth 依次读取 `session_id`、`conversation_id`。选中的原生标识超过 512 字节时按轮询处理。密钥选择规则见 [上游密钥](requirements.zh-CN.md#33-上游密钥)。
 
 ## 管理后台与客户端调用
 

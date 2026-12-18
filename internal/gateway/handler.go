@@ -292,12 +292,12 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 		CandidateID: options.CandidateID, UpstreamProtocol: options.UpstreamProtocol,
 	})
 	h.routeCooldowns(decisions)
-	sessionID := strings.TrimSpace(r.Header.Get("X-Session-ID"))
-	if h.sessionAffinity && len(sessionID) > 512 {
+	sessionID := requestSession(r.Header)
+	if h.sessionAffinity && sessionID.source == "X-Session-ID" && len(sessionID.value) > 512 {
 		h.finishError(w, inboundProtocol, requestID, started, 400, "invalid_request", "X-Session-ID 不能超过 512 字节")
 		return
 	}
-	if h.sessionAffinity && sessionID != "" && accessKeyID != nil {
+	if h.sessionAffinity && sessionID.value != "" && len(sessionID.value) <= 512 && accessKeyID != nil {
 		h.affinityRoutes(routes, sessionID, *accessKeyID)
 		defer h.rememberAffinity(requestID, sessionID, *accessKeyID, routes)
 	}

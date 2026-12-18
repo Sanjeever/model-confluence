@@ -4,22 +4,41 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
+	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/Sanjeever/model-confluence/internal/store"
 )
 
+type sessionIdentity struct {
+	source, value string
+}
+
+func requestSession(headers http.Header) sessionIdentity {
+	for _, name := range []string{"X-Session-ID", "session_id", "conversation_id"} {
+		if v := strings.TrimSpace(headers.Get(name)); v != "" {
+			return sessionIdentity{name, v}
+		}
+	}
+	return sessionIdentity{}
+}
+func (s sessionIdentity) applies(route store.ResolvedRoute) bool {
+	return s.source == "X-Session-ID" || route.Provider.Kind == store.ProviderCodexOAuth
+}
+
 type affinityKey struct {
 	AccessKeyID, CandidateID, Revision int64
-	Session, Protocol                  string
+	Session                            sessionIdentity
+	Protocol                           string
 }
 type affinityBinding struct {
 	KeyID     int64
 	ExpiresAt time.Time
 }
 
-func (h *Handler) affinityRoutes(routes []store.ResolvedRoute, session string, accessKeyID int64) {
+func (h *Handler) affinityRoutes(routes []store.ResolvedRoute, session sessionIdentity, accessKeyID int64) {
 	h.affinityMu.Lock()
 	defer h.affinityMu.Unlock()
 	for start := 0; start < len(routes); {
@@ -28,6 +47,10 @@ func (h *Handler) affinityRoutes(routes []store.ResolvedRoute, session string, a
 			end++
 		}
 		route := routes[start]
+		if !session.applies(route) {
+			start = end
+			continue
+		}
 		key := affinityKey{accessKeyID, route.CandidateID, route.CandidateRevision, session, route.UpstreamProtocol}
 		binding := h.affinities[key]
 		if time.Now().Before(binding.ExpiresAt) {
@@ -40,7 +63,7 @@ func (h *Handler) affinityRoutes(routes []store.ResolvedRoute, session string, a
 	}
 }
 
-func (h *Handler) rememberAffinity(requestID, session string, accessKeyID int64, routes []store.ResolvedRoute) {
+func (h *Handler) rememberAffinity(requestID string, session sessionIdentity, accessKeyID int64, routes []store.ResolvedRoute) {
 	candidateID, keyID, err := h.store.SuccessfulRequestRoute(requestID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return
@@ -50,7 +73,7 @@ func (h *Handler) rememberAffinity(requestID, session string, accessKeyID int64,
 		return
 	}
 	for _, route := range routes {
-		if route.CandidateID != candidateID || route.Key.ID != keyID {
+		if !session.applies(route) || route.CandidateID != candidateID || route.Key.ID != keyID {
 			continue
 		}
 		h.affinityMu.Lock()

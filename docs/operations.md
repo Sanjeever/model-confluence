@@ -89,7 +89,7 @@ Generation has no total deadline. Heartbeats maintain the downstream connection 
 
 With a retention period, startup and periodic cleanup use request creation time to identify expired records and remove finished bodies, headers and error details, mark payloads pruned, retain metadata and usage and delete expired minimal security events. Configured secrets remain. In Requests, choose Storage to inspect space, preview a date range, clear payloads or permanently delete records. Active requests and attempts are skipped. Completed batches remain committed on failure. SQLite reuses space without necessarily shrinking. Tool signature history is independent.
 
-With affinity enabled, send the same `X-Session-ID` (up to 512 bytes). Bindings are scoped to access key, candidate configuration revision and protocol. A success renews affinity for one hour. At most 10,000 entries survive until expiry or restart. Candidate priority, tool history constraints and failover still apply. Omit the header for normal rotation. Check real upstream usage for cache effects.
+With affinity enabled, send the same `X-Session-ID` (up to 512 bytes). Bindings are scoped to access key, candidate configuration revision and protocol. A success renews affinity for one hour. At most 10,000 entries survive until expiry or restart. Candidate priority, tool history constraints and failover still apply. Without it, Codex OAuth uses the first non-empty `session_id` or `conversation_id` header. Native identifiers over 512 bytes and other providers use normal rotation. Check real upstream usage for cache effects.
 
 Public `GET /healthz` checks SQLite availability without contacting providers. See [HTTP setup](../internal/app/app.go).
 

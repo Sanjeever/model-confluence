@@ -6,6 +6,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Added
+
+- Optional Codex OAuth affinity recognizes native session and conversation headers when `X-Session-ID` is absent.
+
 ### Fixed
 
 - Generic SSE routes now delay failover commitment until content, detect interrupted streams, measure first content from events and honor Chat usage preferences.
