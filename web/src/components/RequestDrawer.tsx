@@ -35,6 +35,7 @@ import PayloadDiff from './PayloadDiff'
 import RequestReplay from './RequestReplay'
 import { Link } from 'react-router-dom'
 import { cn } from '@/lib/utils'
+import { diagnosticSummary } from '../diagnosticSummary'
 
 export { protocolName, statusName }
 export default function RequestDrawer({
@@ -88,6 +89,15 @@ export default function RequestDrawer({
                 </code>
                 <CopyButton value={detail.id} label={t('copyRequestId')} />
               </div>
+            )}
+            {detail && (
+              <CopyButton
+                key={detail.id}
+                className="ml-auto"
+                showLabel
+                label={t('copyDiagnosticSummary')}
+                value={diagnosticSummary(detail)}
+              />
             )}
           </div>
           <SheetDescription className="sr-only">

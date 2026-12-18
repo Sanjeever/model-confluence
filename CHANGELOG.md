@@ -11,6 +11,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Optional Codex OAuth affinity recognizes native session and conversation headers when `X-Session-ID` is absent.
 - Attempt details show measured network phases, connection reuse and failure stage. First byte and first content timings now use the individual attempt's start.
 - Attempt details distinguish final, partial and missing token usage from the finish reason and stream termination.
+- Copy a diagnostic summary from request details without credentials, payloads, configuration names or raw errors.
 
 ### Fixed
 

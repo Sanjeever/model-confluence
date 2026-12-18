@@ -339,10 +339,12 @@ export function DateRangePicker({
 export function CopyButton({
   value,
   label = i18n.t('copy'),
+  showLabel = false,
   className,
 }: {
   value: string
   label?: string
+  showLabel?: boolean
   className?: string
 }) {
   const { t } = useTranslation()
@@ -361,7 +363,7 @@ export function CopyButton({
   return (
     <Button
       type="button"
-      size="icon-sm"
+      size={showLabel ? 'sm' : 'icon-sm'}
       variant="ghost"
       aria-label={
         error ? t('copyFailedClickToRetry') : copied ? t('copied') : label
@@ -373,6 +375,8 @@ export function CopyButton({
       onBlur={() => setCopied(false)}
     >
       {copied ? <CheckCheck /> : <Copy />}
+      {showLabel &&
+        (error ? t('copyFailedClickToRetry') : copied ? t('copied') : label)}
     </Button>
   )
 }

@@ -100,6 +100,7 @@
   "usage_missing": "Not reported",
   "terminalEvent": "Terminal event",
   "finishReason": "Finish reason",
+  "copyDiagnosticSummary": "Copy diagnostic summary",
   "copyRequestId": "Copy request ID",
   "summaryUpstreamAttemptsAndProtocolPayloads": "Summary, upstream attempts and protocol payloads",
   "originalRequest": "Original request",

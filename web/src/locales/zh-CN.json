@@ -100,6 +100,7 @@
   "usage_missing": "未上报",
   "terminalEvent": "终止事件",
   "finishReason": "结束原因",
+  "copyDiagnosticSummary": "复制诊断摘要",
   "copyRequestId": "复制请求 ID",
   "summaryUpstreamAttemptsAndProtocolPayloads": "请求摘要、上游尝试及协议载荷",
   "originalRequest": "原请求",
