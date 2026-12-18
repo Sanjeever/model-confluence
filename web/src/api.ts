@@ -336,7 +336,18 @@ export type RequestPage = {
   page_size: number
 }
 
+export type AttemptDiagnostics = {
+  dns_ms?: number
+  connect_ms?: number
+  tls_ms?: number
+  write_ms?: number
+  wait_ms?: number
+  reused?: boolean
+  failure_stage?: string
+}
+
 export type AttemptDetail = {
+  diagnostics?: AttemptDiagnostics
   upstream_stream: boolean
   ignored_parameters: string[]
   id: number

@@ -58,7 +58,7 @@ func (h *Handler) codexCredential(ctx context.Context, id, rejectedRevision int6
 	return c, true, err
 }
 
-func (h *Handler) proxyCodex(w http.ResponseWriter, ctx context.Context, response *http.Response, route store.ResolvedRoute, inboundProtocol, requestID string, attemptID int64, started, attemptStarted time.Time, firstByte int64, stream *streamResponse, includeUsage bool) error {
+func (h *Handler) proxyCodex(w http.ResponseWriter, ctx context.Context, response *http.Response, route store.ResolvedRoute, inboundProtocol, requestID string, attemptID int64, started, attemptStarted time.Time, diagnostics *store.AttemptDiagnostics, stream *streamResponse, includeUsage bool) error {
 	if stream == nil {
 		h.activity.setStage(requestID, liveAggregating)
 	}
@@ -73,7 +73,8 @@ func (h *Handler) proxyCodex(w http.ResponseWriter, ctx context.Context, respons
 	events := readStreamEvents(readCtx, bufio.NewReader(body))
 	var state codex.Stream
 	var upstreamLog, pending bytes.Buffer
-	var firstContent *int64
+	diagnostics.FailureStage = "upstream_stream"
+	var firstContent, attemptContent *int64
 	var converter *protocol.StreamConverter
 	var err error
 	if stream != nil && inboundProtocol != protocol.Responses {
@@ -110,9 +111,9 @@ func (h *Handler) proxyCodex(w http.ResponseWriter, ctx context.Context, respons
 			if err != nil {
 				break
 			}
-			if semantic && firstContent == nil {
-				elapsed := time.Since(started).Milliseconds()
-				firstContent = &elapsed
+			if semantic && attemptContent == nil {
+				attemptContent = elapsedMS(attemptStarted)
+
 			}
 			if stream == nil {
 				continue
@@ -139,6 +140,9 @@ func (h *Handler) proxyCodex(w http.ResponseWriter, ctx context.Context, respons
 				}
 				err = stream.Write(w, pending.Bytes())
 				if err == nil && semantic && len(chunks) != 0 {
+					if firstContent == nil {
+						firstContent = elapsedMS(started)
+					}
 					stream.markContent()
 				}
 				pending.Reset()
@@ -178,7 +182,7 @@ func (h *Handler) proxyCodex(w http.ResponseWriter, ctx context.Context, respons
 			message = err.Error()
 		}
 	}
-	result := store.AttemptResult{ID: attemptID, Status: status, ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: upstreamLog.Bytes(), RawUsageJSON: rawUsage, FirstByteMS: &firstByte, FirstContentMS: firstContent, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: message, CompletedAt: time.Now().UTC()}
+	result := store.AttemptResult{ID: attemptID, Status: status, ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: upstreamLog.Bytes(), RawUsageJSON: rawUsage, Diagnostics: diagnostics, FirstContentMS: attemptContent, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: message, CompletedAt: time.Now().UTC()}
 	if logErr := h.completeAttempt(requestID, result, err); logErr != nil {
 		return fmt.Errorf("记录 Codex 响应失败: %w", logErr)
 	}
@@ -210,6 +214,9 @@ func (h *Handler) proxyCodex(w http.ResponseWriter, ctx context.Context, respons
 			status = "cancelled"
 			message = writeErr.Error()
 		}
+	}
+	if stream == nil && status == "completed" && attemptContent != nil {
+		firstContent = elapsedMS(started)
 	}
 	if logErr := h.completeRequest(requestResult(requestID, status, clientStatus, marshalHeaders(w.Header()), clientBody, firstContent, time.Since(started).Milliseconds(), message, usage)); logErr != nil {
 		if stream == nil && err == nil {

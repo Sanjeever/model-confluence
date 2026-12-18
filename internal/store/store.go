@@ -359,5 +359,8 @@ func ensureAttemptTransportColumns(tx *sql.Tx) error {
 	if _, err := tx.Exec(`UPDATE attempts SET upstream_stream = (SELECT stream FROM requests WHERE requests.id = attempts.request_id) WHERE upstream_stream IS NULL`); err != nil {
 		return err
 	}
+	if err := ensureColumn(tx, "attempts", "diagnostics_json", "TEXT"); err != nil {
+		return err
+	}
 	return ensureColumn(tx, "attempts", "ignored_parameters_json", "TEXT NOT NULL DEFAULT '[]'")
 }

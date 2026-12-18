@@ -113,7 +113,7 @@ func TestAttemptTransportAndMigration(t *testing.T) {
 		}
 	}
 	// 模拟接入前的 schema；旧日志依 request.stream 回填。
-	for _, stmt := range []string{"ALTER TABLE attempts DROP COLUMN upstream_stream", "ALTER TABLE attempts DROP COLUMN ignored_parameters_json", "ALTER TABLE providers DROP COLUMN kind", "DROP INDEX idx_oauth_identity", "ALTER TABLE upstream_keys DROP COLUMN auth_json", "ALTER TABLE upstream_keys DROP COLUMN file_name", "ALTER TABLE upstream_keys DROP COLUMN oauth_user_id", "ALTER TABLE upstream_keys DROP COLUMN oauth_account_id", "ALTER TABLE upstream_keys DROP COLUMN access_token_expires_at", "ALTER TABLE upstream_keys DROP COLUMN credential_revision"} {
+	for _, stmt := range []string{"ALTER TABLE attempts DROP COLUMN diagnostics_json", "ALTER TABLE attempts DROP COLUMN upstream_stream", "ALTER TABLE attempts DROP COLUMN ignored_parameters_json", "ALTER TABLE providers DROP COLUMN kind", "DROP INDEX idx_oauth_identity", "ALTER TABLE upstream_keys DROP COLUMN auth_json", "ALTER TABLE upstream_keys DROP COLUMN file_name", "ALTER TABLE upstream_keys DROP COLUMN oauth_user_id", "ALTER TABLE upstream_keys DROP COLUMN oauth_account_id", "ALTER TABLE upstream_keys DROP COLUMN access_token_expires_at", "ALTER TABLE upstream_keys DROP COLUMN credential_revision"} {
 		if _, err := s.db.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}
@@ -131,7 +131,7 @@ func TestAttemptTransportAndMigration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(d.Attempts) != 1 || d.Attempts[0].UpstreamStream != (id == "stream") || len(d.Attempts[0].IgnoredParameters) != 0 {
+		if len(d.Attempts) != 1 || d.Attempts[0].Diagnostics != nil || d.Attempts[0].UpstreamStream != (id == "stream") || len(d.Attempts[0].IgnoredParameters) != 0 {
 			t.Fatalf("bad migrated attempt: %+v", d.Attempts)
 		}
 	}
@@ -155,14 +155,15 @@ func TestAttemptTransportAndMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CompleteAttempt(AttemptResult{ID: a, Status: "completed", ResponseBody: []byte("data: {}\n\n"), CompletedAt: time.Now()}); err != nil {
+	reused, firstByte := true, int64(8)
+	if err := s.CompleteAttempt(AttemptResult{ID: a, Diagnostics: &AttemptDiagnostics{Reused: &reused, FirstByteMS: &firstByte}, Status: "completed", ResponseBody: []byte("data: {}\n\n"), CompletedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	d, err := s.RequestDetail("buffered")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Stream || !d.Attempts[1].UpstreamStream || d.Attempts[1].IgnoredParameters[0] != "$.max_tokens" {
+	if d.Attempts[1].Diagnostics == nil || !*d.Attempts[1].Diagnostics.Reused || *d.Attempts[1].FirstByteMS != 8 || d.Stream || !d.Attempts[1].UpstreamStream || d.Attempts[1].IgnoredParameters[0] != "$.max_tokens" {
 		t.Fatalf("bad transport detail: %+v", d)
 	}
 }

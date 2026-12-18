@@ -239,6 +239,7 @@ CREATE TABLE IF NOT EXISTS attempts (
     response_body BLOB,
     response_body_encoding TEXT NOT NULL DEFAULT 'identity',
     raw_usage_json TEXT,
+    diagnostics_json TEXT,
     first_byte_ms INTEGER,
     first_content_ms INTEGER,
     total_ms INTEGER,

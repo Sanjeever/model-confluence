@@ -70,7 +70,19 @@ func (s *Store) StartAttempt(input AttemptStart) (int64, error) {
 	return result.LastInsertId()
 }
 
+type AttemptDiagnostics struct {
+	DNSMS        *int64 `json:"dns_ms,omitempty"`
+	ConnectMS    *int64 `json:"connect_ms,omitempty"`
+	TLSMS        *int64 `json:"tls_ms,omitempty"`
+	WriteMS      *int64 `json:"write_ms,omitempty"`
+	WaitMS       *int64 `json:"wait_ms,omitempty"`
+	Reused       *bool  `json:"reused,omitempty"`
+	FailureStage string `json:"failure_stage,omitempty"`
+	FirstByteMS  *int64 `json:"-"`
+}
+
 type AttemptResult struct {
+	Diagnostics     *AttemptDiagnostics
 	ID              int64
 	Status          string
 	ResponseStatus  int
@@ -89,7 +101,16 @@ func (s *Store) CompleteAttempt(result AttemptResult) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(`UPDATE attempts SET status = ?, response_status = ?, response_headers = ?, response_body = ?, response_body_encoding = ?, raw_usage_json = ?, first_byte_ms = ?, first_content_ms = ?, total_ms = ?, error_message = ?, completed_at = ? WHERE id = ?`, result.Status, nullableInt(result.ResponseStatus), nullableString(result.ResponseHeaders), body, encoding, nullableString(result.RawUsageJSON), result.FirstByteMS, result.FirstContentMS, result.TotalMS, nullableString(result.ErrorMessage), formatTime(result.CompletedAt), result.ID)
+	var diagnostics any
+	if result.Diagnostics != nil {
+		raw, err := json.Marshal(result.Diagnostics)
+		if err != nil {
+			return err
+		}
+		diagnostics = string(raw)
+		result.FirstByteMS = result.Diagnostics.FirstByteMS
+	}
+	_, err = s.db.Exec(`UPDATE attempts SET status = ?, response_status = ?, response_headers = ?, response_body = ?, response_body_encoding = ?, raw_usage_json = ?, diagnostics_json = ?, first_byte_ms = ?, first_content_ms = ?, total_ms = ?, error_message = ?, completed_at = ? WHERE id = ?`, result.Status, nullableInt(result.ResponseStatus), nullableString(result.ResponseHeaders), body, encoding, nullableString(result.RawUsageJSON), diagnostics, result.FirstByteMS, result.FirstContentMS, result.TotalMS, nullableString(result.ErrorMessage), formatTime(result.CompletedAt), result.ID)
 	return err
 }
 
@@ -213,6 +234,7 @@ type RequestDetail struct {
 }
 
 type AttemptDetail struct {
+	Diagnostics       *AttemptDiagnostics     `json:"diagnostics,omitempty"`
 	UpstreamStream    bool                    `json:"upstream_stream"`
 	IgnoredParameters []string                `json:"ignored_parameters"`
 	ID                int64                   `json:"id"`
@@ -352,7 +374,7 @@ func (s *Store) RequestDetail(id string) (RequestDetail, error) {
 }
 
 func (s *Store) requestAttempts(requestID string) ([]AttemptDetail, error) {
-	rows, err := s.db.Query(`SELECT id, position, COALESCE(provider_name, ''), COALESCE(upstream_key_name, ''), COALESCE(upstream_model, ''), COALESCE(upstream_protocol, ''), COALESCE(upstream_endpoint, ''), upstream_stream, ignored_parameters_json, status, COALESCE(request_headers, ''), request_body, COALESCE(request_body_encoding, 'identity'), response_status, COALESCE(response_headers, ''), response_body, COALESCE(response_body_encoding, 'identity'), COALESCE(raw_usage_json, ''), first_byte_ms, first_content_ms, total_ms, COALESCE(error_message, ''), payload_pruned_at IS NOT NULL, created_at, completed_at FROM attempts WHERE request_id = ? ORDER BY position`, requestID)
+	rows, err := s.db.Query(`SELECT id, position, COALESCE(provider_name, ''), COALESCE(upstream_key_name, ''), COALESCE(upstream_model, ''), COALESCE(upstream_protocol, ''), COALESCE(upstream_endpoint, ''), upstream_stream, ignored_parameters_json, status, COALESCE(request_headers, ''), request_body, COALESCE(request_body_encoding, 'identity'), response_status, COALESCE(response_headers, ''), response_body, COALESCE(response_body_encoding, 'identity'), COALESCE(raw_usage_json, ''), diagnostics_json,first_byte_ms, first_content_ms, total_ms, COALESCE(error_message, ''), payload_pruned_at IS NOT NULL, created_at, completed_at FROM attempts WHERE request_id = ? ORDER BY position`, requestID)
 	if err != nil {
 		return nil, err
 	}
@@ -361,12 +383,13 @@ func (s *Store) requestAttempts(requestID string) ([]AttemptDetail, error) {
 	for rows.Next() {
 		var item AttemptDetail
 		var ignored string
+		var diagnostics sql.NullString
 		var requestBody, responseBody []byte
 		var requestBodyEncoding, responseBodyEncoding string
 		var responseStatus, firstByte, firstContent, total sql.NullInt64
 		var createdAt string
 		var completedAt sql.NullString
-		if err := rows.Scan(&item.ID, &item.Position, &item.ProviderName, &item.UpstreamKeyName, &item.UpstreamModel, &item.UpstreamProtocol, &item.UpstreamEndpoint, &item.UpstreamStream, &ignored, &item.Status, &item.RequestHeaders, &requestBody, &requestBodyEncoding, &responseStatus, &item.ResponseHeaders, &responseBody, &responseBodyEncoding, &item.RawUsageJSON, &firstByte, &firstContent, &total, &item.ErrorMessage, &item.PayloadPruned, &createdAt, &completedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.Position, &item.ProviderName, &item.UpstreamKeyName, &item.UpstreamModel, &item.UpstreamProtocol, &item.UpstreamEndpoint, &item.UpstreamStream, &ignored, &item.Status, &item.RequestHeaders, &requestBody, &requestBodyEncoding, &responseStatus, &item.ResponseHeaders, &responseBody, &responseBodyEncoding, &item.RawUsageJSON, &diagnostics, &firstByte, &firstContent, &total, &item.ErrorMessage, &item.PayloadPruned, &createdAt, &completedAt); err != nil {
 			return nil, err
 		}
 		decodedRequestBody, err := decodePayload(requestBody, requestBodyEncoding)
@@ -376,6 +399,11 @@ func (s *Store) requestAttempts(requestID string) ([]AttemptDetail, error) {
 		decodedResponseBody, err := decodePayload(responseBody, responseBodyEncoding)
 		if err != nil {
 			return nil, err
+		}
+		if diagnostics.Valid {
+			if err := json.Unmarshal([]byte(diagnostics.String), &item.Diagnostics); err != nil {
+				return nil, err
+			}
 		}
 		if err := json.Unmarshal([]byte(ignored), &item.IgnoredParameters); err != nil {
 			return nil, err

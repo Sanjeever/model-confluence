@@ -361,7 +361,7 @@ func TestProxyConvertedEventsDelaysCommitBeforeConversionError(t *testing.T) {
 	var upstreamLog bytes.Buffer
 	var firstContent *int64
 
-	status, message, committed := proxyConvertedEvents(w, context.Background(), bufio.NewReader(strings.NewReader(stream)), streamResponse, converter, http.StatusOK, nil, time.Now(), &upstreamLog, &firstContent)
+	status, message, committed := proxyConvertedEvents(w, context.Background(), bufio.NewReader(strings.NewReader(stream)), streamResponse, converter, http.StatusOK, nil, time.Now(), &upstreamLog, &firstContent, time.Now(), new(*int64))
 
 	if status != "failed" || message != `unsupported Messages stream block "image"` {
 		t.Fatalf("unexpected result: status=%q message=%q", status, message)
@@ -424,7 +424,7 @@ func TestProxyPassthroughWritesHeartbeatWhileWaitingForFirstEvent(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	status, message, _ := proxyConvertedEvents(w, ctx, bufio.NewReader(reader), stream, converter, 200, nil, time.Now(), &upstreamLog, &firstContent)
+	status, message, _ := proxyConvertedEvents(w, ctx, bufio.NewReader(reader), stream, converter, 200, nil, time.Now(), &upstreamLog, &firstContent, time.Now(), new(*int64))
 
 	if status != "completed" || message != "" {
 		t.Fatalf("unexpected result: status=%q message=%q", status, message)
@@ -463,7 +463,7 @@ func TestStreamCommitAndTerminal(t *testing.T) {
 			var first *int64
 			live := false
 			stream.onContent = func() { live = true }
-			status, _, committed := proxyConvertedEvents(httptest.NewRecorder(), context.Background(), bufio.NewReader(strings.NewReader(tc.body)), stream, converter, 200, nil, time.Now(), &raw, &first)
+			status, _, committed := proxyConvertedEvents(httptest.NewRecorder(), context.Background(), bufio.NewReader(strings.NewReader(tc.body)), stream, converter, 200, nil, time.Now(), &raw, &first, time.Now(), new(*int64))
 			if committed != tc.committed || (status == "completed") != tc.success || raw.String() != tc.body || live != (first != nil) || live != strings.Contains(tc.body, "thinking") {
 				t.Fatalf("status=%s committed=%v live=%v first=%v raw=%s", status, committed, live, first, raw.String())
 			}

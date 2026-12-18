@@ -173,18 +173,18 @@ func (h *Handler) attemptAntigravity(w http.ResponseWriter, r *http.Request, rou
 		return antigravityAttemptResult{status: 500, err: fmt.Errorf("建立上游调用日志: %w", err)}
 	}
 	*position++
-	response, err := h.doUpstream(w, outbound, nil)
+	response, diagnostics, err := h.callUpstream(w, outbound, nil, attemptStarted)
 	if err != nil {
 		if r.Context().Err() != nil {
-			h.completeCancelled(w, stream, attemptID, requestID, attemptStarted, started, r.Context().Err())
+			h.completeCancelled(w, stream, attemptID, requestID, attemptStarted, started, diagnostics, r.Context().Err())
 			return antigravityAttemptResult{finished: true}
 		}
-		if logErr := h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: "failed", TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: err.Error(), CompletedAt: time.Now().UTC()}, err); logErr != nil {
+		if logErr := h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Diagnostics: diagnostics, Status: "failed", TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: err.Error(), CompletedAt: time.Now().UTC()}, err); logErr != nil {
 			return antigravityAttemptResult{status: 500, err: logErr}
 		}
 		return antigravityAttemptResult{err: err}
 	}
-	firstByte := time.Since(attemptStarted).Milliseconds()
+
 	if observeErr := h.store.ObserveUpstreamLimits(route, requestID, response.Header); observeErr != nil {
 		slog.Error("记录上游额度信息失败", "request_id", requestID, "error", observeErr)
 	}
@@ -200,7 +200,7 @@ func (h *Handler) attemptAntigravity(w http.ResponseWriter, r *http.Request, rou
 		if r.Context().Err() != nil {
 			status, err = "cancelled", r.Context().Err()
 		}
-		if logErr := h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: status, ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: responseBody, FirstByteMS: &firstByte, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: err.Error(), CompletedAt: time.Now().UTC()}, err); logErr != nil {
+		if logErr := h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: status, ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: responseBody, Diagnostics: diagnostics, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: err.Error(), CompletedAt: time.Now().UTC()}, err); logErr != nil {
 			return antigravityAttemptResult{status: 500, err: logErr}
 		}
 		if status == "cancelled" {
@@ -213,7 +213,7 @@ func (h *Handler) attemptAntigravity(w http.ResponseWriter, r *http.Request, rou
 		return h.antigravityFailure(route, failure, response.Header, refreshed, rejectedRevision)
 	}
 	_ = h.store.TouchUpstreamKey(route.Key.ID)
-	err = h.proxyAntigravity(w, r.Context(), response, route, inbound, requestID, attemptID, started, attemptStarted, firstByte, stream, clientWantsStreamUsage(body))
+	err = h.proxyAntigravity(w, r.Context(), response, route, inbound, requestID, attemptID, started, attemptStarted, diagnostics, stream, clientWantsStreamUsage(body))
 	if errors.Is(err, errAntigravityLogging) {
 		return antigravityAttemptResult{status: 500, err: err}
 	}
@@ -264,7 +264,7 @@ func (h *Handler) antigravityFailure(route store.ResolvedRoute, failure *antigra
 var errAntigravityResponseFinished = errors.New("Antigravity response already recorded")
 var errAntigravityLogging = errors.New("记录 Antigravity 响应失败")
 
-func (h *Handler) proxyAntigravity(w http.ResponseWriter, ctx context.Context, response *http.Response, route store.ResolvedRoute, inbound, requestID string, attemptID int64, started, attemptStarted time.Time, firstByte int64, stream *streamResponse, includeUsage bool) error {
+func (h *Handler) proxyAntigravity(w http.ResponseWriter, ctx context.Context, response *http.Response, route store.ResolvedRoute, inbound, requestID string, attemptID int64, started, attemptStarted time.Time, diagnostics *store.AttemptDiagnostics, stream *streamResponse, includeUsage bool) error {
 	if stream == nil {
 		h.activity.setStage(requestID, liveAggregating)
 	}
@@ -288,7 +288,8 @@ func (h *Handler) proxyAntigravity(w http.ResponseWriter, ctx context.Context, r
 	defer cancel()
 	events := readStreamEvents(readCtx, bufio.NewReader(reader))
 	var raw, pending bytes.Buffer
-	var firstContent *int64
+	diagnostics.FailureStage = "upstream_stream"
+	var firstContent, attemptContent *int64
 	var heartbeat <-chan time.Time
 	if stream != nil {
 		heartbeat = stream.Heartbeat()
@@ -315,9 +316,9 @@ func (h *Handler) proxyAntigravity(w http.ResponseWriter, ctx context.Context, r
 			if err != nil {
 				break
 			}
-			if semantic && firstContent == nil {
-				value := time.Since(started).Milliseconds()
-				firstContent = &value
+			if semantic && attemptContent == nil {
+				attemptContent = elapsedMS(attemptStarted)
+
 			}
 			if stream == nil {
 				continue
@@ -333,6 +334,9 @@ func (h *Handler) proxyAntigravity(w http.ResponseWriter, ctx context.Context, r
 				}
 				err = stream.Write(w, pending.Bytes())
 				if err == nil && semantic && len(chunks) != 0 {
+					if firstContent == nil {
+						firstContent = elapsedMS(started)
+					}
 					stream.markContent()
 				}
 				pending.Reset()
@@ -371,7 +375,7 @@ func (h *Handler) proxyAntigravity(w http.ResponseWriter, ctx context.Context, r
 			err, message = ctx.Err(), ctx.Err().Error()
 		}
 	}
-	if logErr := h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: status, ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: raw.Bytes(), RawUsageJSON: rawUsage, FirstByteMS: &firstByte, FirstContentMS: firstContent, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: message, CompletedAt: time.Now().UTC()}, err); logErr != nil {
+	if logErr := h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: status, ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: raw.Bytes(), RawUsageJSON: rawUsage, Diagnostics: diagnostics, FirstContentMS: attemptContent, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: message, CompletedAt: time.Now().UTC()}, err); logErr != nil {
 		if stream != nil && stream.Committed() {
 			h.finishStreamError(w, inbound, requestID, started, stream, "logging_error", logErr.Error())
 			return errAntigravityResponseFinished
@@ -400,6 +404,9 @@ func (h *Handler) proxyAntigravity(w http.ResponseWriter, ctx context.Context, r
 		if _, writeErr := w.Write(clientBody); writeErr != nil {
 			status, message = "cancelled", writeErr.Error()
 		}
+	}
+	if stream == nil && status == "completed" && attemptContent != nil {
+		firstContent = elapsedMS(started)
 	}
 	if logErr := h.completeRequest(requestResult(requestID, status, clientStatus, marshalHeaders(w.Header()), clientBody, firstContent, time.Since(started).Milliseconds(), message, protocol.AntigravityAccountingUsage(usage))); logErr != nil {
 		slog.Error("record Antigravity response", "request_id", requestID, "error", logErr)

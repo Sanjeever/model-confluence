@@ -296,8 +296,8 @@ Chat 流式入口声明支持 usage 时，网关可对上游强制启用 `stream
 ### 11.4 延迟口径
 
 - 总耗时：从网关完整收到入站请求到最后一个响应字节成功写出；客户端断开时记到检测到断开。
-- 首内容延迟：从完整收到入站请求到首次向客户端写出有语义的文本或工具调用增量。响应头、心跳和 created/start 元事件不计入。
-- attempt 另保存连接、首响应字节、首内容和完成时间，便于区分网络、上游排队和生成延迟。
+- 首内容延迟：从完整收到入站请求到首次向客户端写出有语义的文本、推理或工具调用增量。响应头、心跳和 created/start 元事件不计入。
+- attempt 从本次尝试开始独立计算首字节和上游首内容时间。[网络追踪](../internal/gateway/transport.go) 保存可观测的 DNS、TCP、TLS、请求发送、首字节等待耗时，以及连接复用和失败阶段。旧记录沿用原计时口径。
 - TPS：完成流式请求的输出 Token 除以首内容之后的耗时，仅纳入输出 Token 为正且总耗时晚于首内容延迟的样本。性能监控按虚拟模型汇总首内容延迟与 TPS，取单请求值的分位数并显示样本数。
 
 ### 11.5 载荷生命周期
@@ -479,8 +479,7 @@ OAuth 校验、异步登录状态和账号批量导入的单项失败沿用管�
 | 密钥恢复与结构化错误（9） | 普通 429 可按 Retry-After 恢复；普通供应商 quota_exhausted 保持不可用，直至管理员重置或更换密钥，不读取可靠额度恢复信号；Codex 已读取结构化额度恢复时间。错误码读取兼容嵌套 error.code / error.type 及顶层 code / type，仍为精确匹配，不依赖错误文案。 | [错误分类](../internal/gateway/handler.go)、[密钥可用性](../internal/store/routing.go)、[状态重置测试](../internal/store/upstream_keys_test.go) |
 | 模型列表（4） | 管理接口保存模型时要求至少一个候选。列表查询本身仅检查模型启用且未归档，无法过滤来自旧库或其他写入路径的无候选模型。 | [模型列表](../internal/store/routing.go)、[管理接口校验](../internal/admin/handler.go) |
 | 错误追踪（10） | 鉴权失败、请求体读取失败和模型列表错误可能在生成 request_id 之前返回。请求体读取失败统一返回 HTTP 413 和纯文本，未区分超限与其他读取错误。 | [网关鉴权与读取](../internal/gateway/handler.go) |
-| 日志收尾与指标（11、13） | 调用前创建记录失败会阻止上游调用；部分调用后的收尾和状态更新错误未显式处理。日志不保存原始 HTTP 状态行或独立连接耗时，推理强度只有入站值。普通非流式保存原 usage JSON，普通流式及 Codex 保存合并后的标准化指标；Antigravity 保存上游 usageMetadata。原始事件仍在未清理的响应载荷中。 | [普通代理](../internal/gateway/handler.go)、[usage 提取](../internal/protocol/usage.go)、[Antigravity 收尾](../internal/gateway/antigravity.go)、[schema](../internal/store/migrations.go) |
-| 延迟口径（11.4） | request 从读取入站正文前计时，流式 attempt.first_content_ms 复用 request 起点。attempt.first_byte_ms 在收到响应头后采样。Codex / Antigravity 非流式聚合以首个上游语义事件采样，早于客户端收到 JSON。 | [普通代理](../internal/gateway/handler.go)、[Codex](../internal/gateway/codex.go)、[Antigravity](../internal/gateway/antigravity.go) |
+| 日志收尾与指标（11、13） | 部分调用后的收尾和状态更新错误未显式处理。日志不保存原始 HTTP 状态行，推理强度只有入站值。普通非流式保存原 usage JSON，普通流式及 Codex 保存合并后的标准化指标，Antigravity 保存上游 usageMetadata。原始事件保留在未清理的载荷中。 | [代理](../internal/gateway/handler.go)、[用量](../internal/protocol/usage.go) |
 | 可信代理与退出（2、13） | 客户端 IP 解析只处理可信对端的 X-Forwarded-For，尚未支持 Forwarded。进程信号触发有期限的 HTTP Shutdown，但未把进程信号 context 直接作为所有请求 context 的取消源；不能声称信号到来立即取消所有上游。 | [IP 解析](../internal/httpx/httpx.go)、[程序入口](../cmd/model-confluence/main.go) |
 | 自动载荷清理（11.5） | 自动保留期清理只检查父 request 状态。父记录已结束而 attempt 仍为 `in_progress` 时，自动路径仍可能清空载荷。手动预览及清理另有 attempt 状态检查。 | [自动清理](../internal/store/retention.go)、[手动清理](../internal/store/storage.go)、[手动清理测试](../internal/store/logs_test.go) |
 

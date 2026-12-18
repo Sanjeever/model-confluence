@@ -153,6 +153,9 @@ func (h *Handler) startAttempt(input store.AttemptStart) (int64, error) {
 }
 
 func (h *Handler) completeAttempt(requestID string, result store.AttemptResult, cause error) error {
+	if result.Diagnostics != nil && result.Status != "failed" {
+		result.Diagnostics.FailureStage = ""
+	}
 	err := h.store.CompleteAttempt(result)
 	if result.Status != "failed" {
 		return err

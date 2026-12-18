@@ -227,12 +227,12 @@ func errorBodySnippet(body []byte) string {
 }
 
 func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inboundProtocol string, accessKeyID *int64, accessKeyName string) {
-	started := time.Now()
 	options, _ := r.Context().Value(executionKey{}).(executionOptions)
 	body, err := readBody(w, r, h.maxBody)
 	if err != nil {
 		return
 	}
+	started := time.Now()
 	requestMeta, err := inspectRequest(body, inboundProtocol)
 	requestID, tokenErr := store.NewToken(18)
 	if tokenErr != nil {
@@ -466,17 +466,17 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 		if isCodex {
 			upstreamStream = nil
 		}
-		response, err := h.doUpstream(w, outbound, upstreamStream)
+		response, diagnostics, err := h.callUpstream(w, outbound, upstreamStream, attemptStarted)
 		if err != nil {
 			if r.Context().Err() != nil || errors.Is(err, errClientStreamWrite) {
 				cancelErr := r.Context().Err()
 				if cancelErr == nil {
 					cancelErr = err
 				}
-				h.completeCancelled(w, stream, attemptID, requestID, attemptStarted, started, cancelErr)
+				h.completeCancelled(w, stream, attemptID, requestID, attemptStarted, started, diagnostics, cancelErr)
 				return
 			}
-			h.completeAttemptFailure(requestID, attemptID, attemptStarted, err)
+			h.completeAttemptFailure(requestID, attemptID, attemptStarted, diagnostics, err)
 			h.candidateFailed(route.CandidateID, route.CandidateRevision)
 			index = skipCandidate(routes, index, route.CandidateID)
 			if !h.waitBeforeRetry(r.Context(), &retryIndex, index+1 < len(routes), requestID, started) {
@@ -484,7 +484,7 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 			}
 			continue
 		}
-		firstByte := time.Since(attemptStarted).Milliseconds()
+
 		if observeErr := h.store.ObserveUpstreamLimits(route, requestID, response.Header); observeErr != nil {
 			slog.Error("记录上游额度信息失败", "request_id", requestID, "error", observeErr)
 		}
@@ -495,7 +495,7 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 				if isCodex && r.Context().Err() != nil {
 					now := time.Now().UTC()
 					message := r.Context().Err().Error()
-					if logErr := h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: "cancelled", ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: responseBody, FirstByteMS: &firstByte, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: message, CompletedAt: now}, nil); logErr != nil {
+					if logErr := h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: "cancelled", ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: responseBody, Diagnostics: diagnostics, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: message, CompletedAt: now}, nil); logErr != nil {
 						finishError(http.StatusInternalServerError, "logging_error", logErr.Error())
 						return
 					}
@@ -504,13 +504,13 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 					}
 					return
 				}
-				h.completeAttemptFailure(requestID, attemptID, attemptStarted, readErr)
+				h.completeAttemptFailure(requestID, attemptID, attemptStarted, diagnostics, readErr)
 				if !h.waitBeforeRetry(r.Context(), &retryIndex, index+1 < len(routes), requestID, started) {
 					return
 				}
 				continue
 			}
-			h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: "failed", ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: responseBody, FirstByteMS: &firstByte, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: string(responseBody), CompletedAt: time.Now().UTC()}, nil)
+			h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: "failed", ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: responseBody, Diagnostics: diagnostics, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: string(responseBody), CompletedAt: time.Now().UTC()}, nil)
 			if isCodex && response.StatusCode == http.StatusUnauthorized && !refreshed && oauthRetry[route.Key.ID] == 0 {
 				h.activity.setStage(requestID, liveRetrying)
 				oauthRetry[route.Key.ID] = credential.Revision
@@ -559,11 +559,11 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 
 		_ = h.store.TouchUpstreamKey(route.Key.ID)
 		if isCodex {
-			err = h.proxyCodex(w, r.Context(), response, route, inboundProtocol, requestID, attemptID, started, attemptStarted, firstByte, stream, clientWantsStreamUsage(body))
+			err = h.proxyCodex(w, r.Context(), response, route, inboundProtocol, requestID, attemptID, started, attemptStarted, diagnostics, stream, clientWantsStreamUsage(body))
 		} else if requestMeta.Stream {
-			err = h.proxyStream(w, r.Context(), response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, firstByte, stream, clientWantsStreamUsage(body))
+			err = h.proxyStream(w, r.Context(), response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, diagnostics, stream, clientWantsStreamUsage(body))
 		} else {
-			err = h.proxyBuffered(w, response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, firstByte)
+			err = h.proxyBuffered(w, response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, diagnostics)
 		}
 		if errors.Is(err, errCodexResponseFinished) {
 			return
@@ -698,9 +698,9 @@ func (h *Handler) candidateSucceeded(candidateID, revision int64) {
 	h.candidateMu.Unlock()
 }
 
-func (h *Handler) completeCancelled(w http.ResponseWriter, stream *streamResponse, attemptID int64, requestID string, attemptStarted, started time.Time, err error) {
+func (h *Handler) completeCancelled(w http.ResponseWriter, stream *streamResponse, attemptID int64, requestID string, attemptStarted, started time.Time, diagnostics *store.AttemptDiagnostics, err error) {
 	now := time.Now().UTC()
-	h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: "cancelled", TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: err.Error(), CompletedAt: now}, nil)
+	h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Diagnostics: diagnostics, Status: "cancelled", TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: err.Error(), CompletedAt: now}, nil)
 	result := store.RequestResult{ID: requestID, Status: "cancelled", TotalMS: time.Since(started).Milliseconds(), ErrorMessage: err.Error(), CompletedAt: now}
 	if stream != nil && stream.Committed() {
 		result.ResponseStatus = stream.Status()
@@ -710,7 +710,7 @@ func (h *Handler) completeCancelled(w http.ResponseWriter, stream *streamRespons
 	h.completeRequest(result)
 }
 
-func (h *Handler) proxyBuffered(w http.ResponseWriter, response *http.Response, upstreamProtocol, inboundProtocol, virtualModel, requestID string, attemptID int64, started, attemptStarted time.Time, firstByte int64) error {
+func (h *Handler) proxyBuffered(w http.ResponseWriter, response *http.Response, upstreamProtocol, inboundProtocol, virtualModel, requestID string, attemptID int64, started, attemptStarted time.Time, diagnostics *store.AttemptDiagnostics) error {
 	h.activity.setStage(requestID, liveReceiving)
 	defer response.Body.Close()
 	var body io.Reader = response.Body
@@ -719,9 +719,10 @@ func (h *Handler) proxyBuffered(w http.ResponseWriter, response *http.Response, 
 	}
 	rawBody, err := io.ReadAll(body)
 	if err != nil {
-		h.completeAttemptFailure(requestID, attemptID, attemptStarted, err)
+		h.completeAttemptFailure(requestID, attemptID, attemptStarted, diagnostics, err)
 		return err
 	}
+	diagnostics.FailureStage = "conversion"
 	var clientBody []byte
 	if upstreamProtocol == inboundProtocol {
 		clientBody, err = rewriteModel(rawBody, virtualModel)
@@ -729,7 +730,7 @@ func (h *Handler) proxyBuffered(w http.ResponseWriter, response *http.Response, 
 		clientBody, err = protocol.ConvertResponse(rawBody, upstreamProtocol, inboundProtocol, virtualModel)
 	}
 	if err != nil {
-		h.completeAttemptFailure(requestID, attemptID, attemptStarted, err)
+		h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Diagnostics: diagnostics, Status: "failed", ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: rawBody, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: err.Error(), CompletedAt: time.Now().UTC()}, err)
 		return err
 	}
 	usage, rawUsage, usageErr := protocol.ExtractUsage(rawBody, upstreamProtocol, false)
@@ -745,12 +746,12 @@ func (h *Handler) proxyBuffered(w http.ResponseWriter, response *http.Response, 
 		errorMessage = "解析上游用量失败：" + usageErr.Error()
 	}
 	total := time.Since(started).Milliseconds()
-	h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: status, ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: rawBody, RawUsageJSON: rawUsage, FirstByteMS: &firstByte, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: errorMessage, CompletedAt: time.Now().UTC()}, nil)
+	h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: status, ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: rawBody, RawUsageJSON: rawUsage, Diagnostics: diagnostics, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: errorMessage, CompletedAt: time.Now().UTC()}, nil)
 	h.completeRequest(requestResult(requestID, status, response.StatusCode, marshalHeaders(w.Header()), clientBody, nil, total, errorMessage, usage))
 	return nil
 }
 
-func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, response *http.Response, upstreamProtocol, inboundProtocol, virtualModel, requestID string, attemptID int64, started, attemptStarted time.Time, firstByte int64, stream *streamResponse, includeUsage bool) error {
+func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, response *http.Response, upstreamProtocol, inboundProtocol, virtualModel, requestID string, attemptID int64, started, attemptStarted time.Time, diagnostics *store.AttemptDiagnostics, stream *streamResponse, includeUsage bool) error {
 	var body io.ReadCloser = response.Body
 	if h.streamIdleTimeout > 0 {
 		body = newIdleTimeoutReader(response.Body, h.streamIdleTimeout)
@@ -759,7 +760,7 @@ func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, respon
 	w.Header().Set("X-Accel-Buffering", "no")
 	reader := bufio.NewReader(body)
 	var upstreamLog bytes.Buffer
-	var firstContent *int64
+	var firstContent, attemptContent *int64
 	status := "completed"
 	errorMessage := ""
 	clientResponseStatus := response.StatusCode
@@ -768,15 +769,16 @@ func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, respon
 	if err != nil {
 		status, errorMessage = "failed", err.Error()
 	} else {
+		diagnostics.FailureStage = "upstream_stream"
 		converter.SetChatUsage(includeUsage)
-		status, errorMessage, committed = proxyConvertedEvents(w, ctx, reader, stream, converter, response.StatusCode, response.Header, started, &upstreamLog, &firstContent)
+		status, errorMessage, committed = proxyConvertedEvents(w, ctx, reader, stream, converter, response.StatusCode, response.Header, started, &upstreamLog, &firstContent, attemptStarted, &attemptContent)
 	}
 	usage, rawUsage, usageErr := protocol.ExtractUsage(upstreamLog.Bytes(), upstreamProtocol, true)
 	if usageErr != nil && errorMessage == "" {
 		errorMessage = "解析上游用量失败：" + usageErr.Error()
 	}
 	total := time.Since(started).Milliseconds()
-	h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: status, ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: upstreamLog.Bytes(), RawUsageJSON: rawUsage, FirstByteMS: &firstByte, FirstContentMS: firstContent, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: errorMessage, CompletedAt: time.Now().UTC()}, nil)
+	h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Status: status, ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: upstreamLog.Bytes(), RawUsageJSON: rawUsage, Diagnostics: diagnostics, FirstContentMS: attemptContent, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: errorMessage, CompletedAt: time.Now().UTC()}, nil)
 	if status == "failed" && !committed {
 		return errors.New(errorMessage)
 	}
@@ -805,7 +807,7 @@ func int64Pointer(value *int) *int64 {
 	return &converted
 }
 
-func proxyConvertedEvents(w http.ResponseWriter, ctx context.Context, reader *bufio.Reader, stream *streamResponse, converter *protocol.StreamConverter, responseStatus int, responseHeaders http.Header, started time.Time, upstreamLog *bytes.Buffer, firstContent **int64) (string, string, bool) {
+func proxyConvertedEvents(w http.ResponseWriter, ctx context.Context, reader *bufio.Reader, stream *streamResponse, converter *protocol.StreamConverter, responseStatus int, responseHeaders http.Header, started time.Time, upstreamLog *bytes.Buffer, firstContent **int64, attemptStarted time.Time, attemptContent **int64) (string, string, bool) {
 	committed := false
 	var pending bytes.Buffer
 	readCtx, cancelRead := context.WithCancel(ctx)
@@ -833,6 +835,9 @@ func proxyConvertedEvents(w http.ResponseWriter, ctx context.Context, reader *bu
 			if convertErr != nil {
 				return "failed", convertErr.Error(), committed
 			}
+			if semantic && *attemptContent == nil {
+				*attemptContent = elapsedMS(attemptStarted)
+			}
 			if !committed {
 				for _, chunk := range chunks {
 					pending.Write(chunk)
@@ -855,8 +860,7 @@ func proxyConvertedEvents(w http.ResponseWriter, ctx context.Context, reader *bu
 				}
 			}
 			if semantic && len(chunks) > 0 && *firstContent == nil {
-				value := time.Since(started).Milliseconds()
-				*firstContent = &value
+				*firstContent = elapsedMS(started)
 				stream.markContent()
 			}
 			if done {
@@ -928,8 +932,8 @@ func (h *Handler) writeError(w http.ResponseWriter, protocol string, status int,
 	return append(body, '\n')
 }
 
-func (h *Handler) completeAttemptFailure(requestID string, id int64, started time.Time, err error) {
-	h.completeAttempt(requestID, store.AttemptResult{ID: id, Status: "failed", TotalMS: time.Since(started).Milliseconds(), ErrorMessage: err.Error(), CompletedAt: time.Now().UTC()}, err)
+func (h *Handler) completeAttemptFailure(requestID string, id int64, started time.Time, diagnostics *store.AttemptDiagnostics, err error) {
+	h.completeAttempt(requestID, store.AttemptResult{ID: id, Diagnostics: diagnostics, Status: "failed", TotalMS: time.Since(started).Milliseconds(), ErrorMessage: err.Error(), CompletedAt: time.Now().UTC()}, err)
 }
 
 func (h *Handler) updateKeyAfterError(route store.ResolvedRoute, status int, body []byte, headers http.Header) {

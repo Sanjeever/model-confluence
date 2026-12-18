@@ -156,7 +156,7 @@ Keep original usage when available and normalize uncached input, cache reads, ca
 
 ### 11.4 Latency
 
-Measure total time from full receipt to the last successful client write or detected disconnect. First content ends at the first semantic text or tool delta sent to the client. Exclude headers, metadata and heartbeats. Attempt timings should separate connection, first response byte, first content and completion. Throughput (TPS) is output tokens divided by the time after first content, measured only for completed streaming requests with reported positive output tokens and total time later than first content. Performance groups TTFT and TPS by virtual model, takes percentiles of per-request values and shows sample counts.
+Measure total time from full receipt to the last successful client write or detected disconnect. First content ends at the first semantic text or tool delta sent to the client. Exclude headers, metadata and heartbeats. Each attempt measures its own first response byte and upstream content. [Transport tracing](../internal/gateway/transport.go) records available DNS, TCP, TLS, write and first-byte wait times, connection reuse and the failure stage. Older records retain their original timing semantics. Throughput (TPS) is output tokens divided by the time after first content, measured only for completed streaming requests with reported positive output tokens and total time later than first content. Performance groups TTFT and TPS by virtual model, takes percentiles of per-request values and shows sample counts.
 
 ### 11.5 Retention
 
@@ -234,9 +234,8 @@ These findings describe current implementation boundaries. Keep the design targe
 | Recovery | Generic 429 honors Retry-After. Generic exhausted keys require reset or replacement. Codex recognizes structured reset times. Classification supports exact nested error.code or error.type and top-level code or type. |
 | Model list | [Listing](../internal/store/routing.go) selects enabled unarchived models without checking candidate existence. |
 | Error tracing | Authentication and body read errors can precede request ID creation. Read errors may return plain HTTP text. |
-| Finalization | Some post-call writes and status errors remain unchecked. No raw HTTP status line, independent connection time or separate upstream effort field is stored. Ordinary non-streaming calls store raw usage. Ordinary streams and Codex merge metrics. Antigravity retains usageMetadata. Original events remain in unpruned payloads. |
+| Finalization | Some post-call writes and status errors remain unchecked. Raw HTTP status lines and independent upstream effort are missing. Ordinary non-streaming calls store raw usage. Ordinary streams and Codex merge metrics. Antigravity retains usageMetadata. Original events remain in unpruned payloads. |
 | Automatic cleanup | [Retention](../internal/store/retention.go) checks the parent request only. It can prune an unfinished attempt if the parent has ended. [Manual cleanup](../internal/store/storage.go) checks both. |
-| Timing | Attempt first byte is sampled after receiving response headers. Timing starts before body reading. Stream attempt first content includes earlier routing, conversion and retries. Non-streaming Codex and Antigravity can count upstream semantic events before writing client JSON. |
 | Proxies and shutdown | [IP resolution](../internal/httpx/httpx.go) accepts only trusted X-Forwarded-For. [Shutdown](../cmd/model-confluence/main.go) is bounded but process signals do not immediately cancel every request context. |
 
 ### 17.2 Provider validation limits

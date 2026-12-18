@@ -394,6 +394,35 @@ function Node({
     </button>
   )
 }
+function NetworkDetails({ attempt }: { attempt: AttemptDetail }) {
+  const { t } = useTranslation()
+  const d = attempt.diagnostics
+  if (!d) return null
+  const times = [
+    { label: t('phase_dns'), ms: d.dns_ms },
+    { label: t('phase_connect'), ms: d.connect_ms },
+    { label: t('phase_tls'), ms: d.tls_ms },
+    { label: t('phase_write_request'), ms: d.write_ms },
+    { label: t('phase_wait_headers'), ms: d.wait_ms },
+  ].filter((item) => item.ms != null)
+  if (!times.length && !d.reused) return null
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-muted-foreground">
+        {t('networkTiming')}
+        {d.reused && ' · ' + t('connectionReused')}
+      </summary>
+      <div className="mt-3">
+        <MetaGrid
+          items={times.map((item) => ({
+            label: item.label,
+            value: formatDuration(item.ms),
+          }))}
+        />
+      </div>
+    </details>
+  )
+}
 function AttemptPayload({
   attempt,
   reveal,
@@ -423,6 +452,22 @@ function AttemptPayload({
           },
           { label: t('totalTime'), value: formatDuration(attempt.total_ms) },
           {
+            label: t('firstByte'),
+            value: formatDuration(attempt.first_byte_ms),
+          },
+          {
+            label: t('firstContent'),
+            value: formatDuration(attempt.first_content_ms),
+          },
+          ...(attempt.diagnostics?.failure_stage
+            ? [
+                {
+                  label: t('failureStage'),
+                  value: t('phase_' + attempt.diagnostics.failure_stage),
+                },
+              ]
+            : []),
+          {
             label: t('upstreamEndpoint'),
             value: (
               <code className="break-all text-xs">
@@ -438,6 +483,7 @@ function AttemptPayload({
           },
         ]}
       />
+      <NetworkDetails attempt={attempt} />
       {attempt.error_message && (
         <p
           role="alert"
