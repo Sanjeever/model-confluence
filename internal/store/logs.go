@@ -71,6 +71,7 @@ func (s *Store) StartAttempt(input AttemptStart) (int64, error) {
 }
 
 type AttemptDiagnostics struct {
+	protocol.Outcome
 	DNSMS        *int64 `json:"dns_ms,omitempty"`
 	ConnectMS    *int64 `json:"connect_ms,omitempty"`
 	TLSMS        *int64 `json:"tls_ms,omitempty"`

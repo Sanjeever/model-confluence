@@ -459,6 +459,38 @@ function AttemptPayload({
             label: t('firstContent'),
             value: formatDuration(attempt.first_content_ms),
           },
+          ...(attempt.diagnostics?.usage_status
+            ? [
+                {
+                  label: t('usageStatus'),
+                  value: t('usage_' + attempt.diagnostics.usage_status),
+                },
+              ]
+            : []),
+          ...(attempt.diagnostics?.terminal_event
+            ? [
+                {
+                  label: t('terminalEvent'),
+                  value: (
+                    <code className="text-xs">
+                      {attempt.diagnostics.terminal_event}
+                    </code>
+                  ),
+                },
+              ]
+            : []),
+          ...(attempt.diagnostics?.finish_reason
+            ? [
+                {
+                  label: t('finishReason'),
+                  value: (
+                    <code className="text-xs">
+                      {attempt.diagnostics.finish_reason}
+                    </code>
+                  ),
+                },
+              ]
+            : []),
           ...(attempt.diagnostics?.failure_stage
             ? [
                 {

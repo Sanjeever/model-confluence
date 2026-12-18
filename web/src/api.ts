@@ -344,6 +344,9 @@ export type AttemptDiagnostics = {
   wait_ms?: number
   reused?: boolean
   failure_stage?: string
+  usage_status?: 'reported' | 'partial' | 'missing'
+  terminal_event?: string
+  finish_reason?: string
 }
 
 export type AttemptDetail = {

@@ -349,6 +349,7 @@ func (h *Handler) proxyAntigravity(w http.ResponseWriter, ctx context.Context, r
 			err = ctx.Err()
 		}
 	}
+	diagnostics.Outcome = converter.AntigravityOutcome()
 	canonical, completionErr := converter.AntigravityResponse()
 	usage, rawUsage := canonical.Usage, string(canonical.Usage.Raw)
 	var clientBody []byte

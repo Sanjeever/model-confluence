@@ -156,7 +156,7 @@ func (h *Handler) proxyCodex(w http.ResponseWriter, ctx context.Context, respons
 			err = ctx.Err()
 		}
 	}
-	usage, rawUsage, usageErr := protocol.ExtractUsage(upstreamLog.Bytes(), protocol.Responses, true)
+	usage, rawUsage, usageErr := diagnostics.ExtractUsage(upstreamLog.Bytes(), protocol.Responses, true)
 	status := "completed"
 	message := ""
 	if err != nil {

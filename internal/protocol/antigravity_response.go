@@ -121,6 +121,7 @@ func AntigravityAccountingUsage(usage Usage) Usage {
 }
 
 type antigravityStreamState struct {
+	finalUsage    bool
 	response      Response
 	done          bool
 	toolIndex     int
@@ -245,6 +246,9 @@ func (d *streamDecoder) decodeAntigravity(data []byte) ([]streamEvent, error) {
 		return nil, err
 	}
 	mergeExtractedUsage(&state.response.Usage, usage)
+	if state.done {
+		state.finalUsage = usagePresent(usage)
+	}
 	if agPresent(document.Usage) {
 		state.response.Usage.Raw = append(json.RawMessage(nil), document.Usage...)
 	}
@@ -271,6 +275,21 @@ func (d *streamDecoder) decodeAntigravity(data []byte) ([]streamEvent, error) {
 		events, state.pending = state.pending, nil
 	}
 	return events, nil
+}
+
+func (c *StreamConverter) AntigravityOutcome() Outcome {
+	state := &c.decoder.antigravity
+	result := Outcome{UsageStatus: "missing"}
+	if state.done {
+		result.TerminalEvent = "finishReason"
+		result.finish(state.response.StopReason)
+	}
+	if state.finalUsage {
+		result.UsageStatus = "reported"
+	} else if usagePresent(state.response.Usage) {
+		result.UsageStatus = "partial"
+	}
+	return result
 }
 
 func (c *StreamConverter) AntigravityResponse() (Response, error) {

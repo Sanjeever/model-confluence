@@ -733,7 +733,7 @@ func (h *Handler) proxyBuffered(w http.ResponseWriter, response *http.Response, 
 		h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Diagnostics: diagnostics, Status: "failed", ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: rawBody, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: err.Error(), CompletedAt: time.Now().UTC()}, err)
 		return err
 	}
-	usage, rawUsage, usageErr := protocol.ExtractUsage(rawBody, upstreamProtocol, false)
+	usage, rawUsage, usageErr := diagnostics.ExtractUsage(rawBody, upstreamProtocol, false)
 	copyResponseHeaders(w.Header(), response.Header)
 	w.Header().Del("Content-Length")
 	w.WriteHeader(response.StatusCode)
@@ -773,7 +773,7 @@ func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, respon
 		converter.SetChatUsage(includeUsage)
 		status, errorMessage, committed = proxyConvertedEvents(w, ctx, reader, stream, converter, response.StatusCode, response.Header, started, &upstreamLog, &firstContent, attemptStarted, &attemptContent)
 	}
-	usage, rawUsage, usageErr := protocol.ExtractUsage(upstreamLog.Bytes(), upstreamProtocol, true)
+	usage, rawUsage, usageErr := diagnostics.ExtractUsage(upstreamLog.Bytes(), upstreamProtocol, true)
 	if usageErr != nil && errorMessage == "" {
 		errorMessage = "解析上游用量失败：" + usageErr.Error()
 	}
