@@ -395,10 +395,8 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 		isCodex := route.Provider.Kind == store.ProviderCodexOAuth
 		if isCodex {
 			upstreamBody, ignored, err = codex.PrepareRequest(body, inboundProtocol, route.UpstreamModel)
-		} else if route.UpstreamProtocol == inboundProtocol {
-			upstreamBody, err = rewriteModel(body, route.UpstreamModel)
 		} else {
-			upstreamBody, ignored, err = protocol.ConvertRequestWithIgnored(body, inboundProtocol, route.UpstreamProtocol, route.UpstreamModel, routeDefaultMax(route))
+			upstreamBody, ignored, err = prepareGenericRequest(body, requestMeta, inboundProtocol, route)
 		}
 		if err != nil {
 			finishError(http.StatusBadRequest, "invalid_request", err.Error())
@@ -974,6 +972,7 @@ func parseRetryAfter(value string, now time.Time) (time.Time, bool) {
 }
 
 type requestMetadata struct {
+	outputLimits  map[string]json.RawMessage
 	Model         string
 	Stream        bool
 	Tools         bool
@@ -989,6 +988,21 @@ func inspectRequest(body []byte, protocol string) (requestMetadata, error) {
 	var result requestMetadata
 	if err := json.Unmarshal(raw["model"], &result.Model); err != nil || result.Model == "" {
 		return requestMetadata{}, errors.New("model 不能为空")
+	}
+	fields := []string{"max_tokens"}
+	switch protocol {
+	case protocolChat:
+		fields = append(fields, "max_completion_tokens")
+	case protocolResponses:
+		fields = []string{"max_output_tokens"}
+	}
+	for _, field := range fields {
+		if value := raw[field]; len(value) > 0 && string(value) != "null" {
+			if result.outputLimits == nil {
+				result.outputLimits = make(map[string]json.RawMessage)
+			}
+			result.outputLimits[field] = value
+		}
 	}
 	_ = json.Unmarshal(raw["stream"], &result.Stream)
 	var tools []json.RawMessage
@@ -1231,8 +1245,28 @@ func protocolFromPath(path string) string {
 	return protocolChat
 }
 
-func routeDefaultMax(route store.ResolvedRoute) int {
-	return route.DefaultMaxOutputTokens
+func prepareGenericRequest(body []byte, meta requestMetadata, source string, route store.ResolvedRoute) ([]byte, []string, error) {
+	for field, value := range meta.outputLimits {
+		var n int
+		if err := json.Unmarshal(value, &n); err != nil || n <= 0 || n > route.MaxOutputTokens {
+			return nil, nil, fmt.Errorf("$.%s 必须是 1 至 %d 之间的整数", field, route.MaxOutputTokens)
+		}
+	}
+	if source != route.UpstreamProtocol {
+		return protocol.ConvertRequestWithIgnored(body, source, route.UpstreamProtocol, route.UpstreamModel, route.DefaultMaxOutputTokens)
+	}
+	if source == protocol.Messages && len(meta.outputLimits) == 0 {
+		var raw map[string]json.RawMessage
+		if err := json.Unmarshal(body, &raw); err != nil {
+			return nil, nil, err
+		}
+		raw["max_tokens"] = json.RawMessage(fmt.Sprint(route.DefaultMaxOutputTokens))
+		raw["model"], _ = json.Marshal(route.UpstreamModel)
+		data, err := json.Marshal(raw)
+		return data, nil, err
+	}
+	data, err := rewriteModel(body, route.UpstreamModel)
+	return data, nil, err
 }
 
 func clientWantsStreamUsage(body []byte) bool {

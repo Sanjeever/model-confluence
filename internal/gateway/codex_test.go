@@ -399,7 +399,7 @@ func TestCodexFallbackPreservesGenericParameters(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := models[0].Candidates[0]
-	if err := s.UpdateVirtualModel(models[0].ID, store.CreateVirtualModelInput{Name: "virtual", Candidates: []store.CreateCandidateInput{{ID: old.ID, ProviderID: old.ProviderID, UpstreamModel: old.UpstreamModel, Protocols: old.Protocols}, {ProviderID: p.ID, UpstreamModel: "generic-real", Protocols: []store.CandidateProtocol{{Protocol: protocol.Chat}}}}}); err != nil {
+	if err := s.UpdateVirtualModel(models[0].ID, store.CreateVirtualModelInput{Name: "virtual", Candidates: []store.CreateCandidateInput{{ID: old.ID, ProviderID: old.ProviderID, UpstreamModel: old.UpstreamModel, Protocols: old.Protocols}, {ProviderID: p.ID, UpstreamModel: "generic-real", DefaultMaxOutputTokens: 128, MaxOutputTokens: 256, Protocols: []store.CandidateProtocol{{Protocol: protocol.Chat}}}}}); err != nil {
 		t.Fatal(err)
 	}
 	w := httptest.NewRecorder()

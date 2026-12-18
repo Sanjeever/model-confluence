@@ -159,6 +159,31 @@ func TestGroqReasoningReachesUpstream(t *testing.T) {
 	}
 }
 
+func TestGenericOutputLimits(t *testing.T) {
+	for _, tc := range []struct{ source, field string }{{protocol.Chat, "max_completion_tokens"}, {protocol.Chat, "max_tokens"}, {protocol.Responses, "max_output_tokens"}, {protocol.Messages, "max_tokens"}} {
+		body := []byte(fmt.Sprintf(`{"model":"vm","%s":101}`, tc.field))
+		meta, err := inspectRequest(body, tc.source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, target := range []string{tc.source, protocol.Messages} {
+			_, _, err := prepareGenericRequest(body, meta, tc.source, store.ResolvedRoute{UpstreamProtocol: target, MaxOutputTokens: 100})
+			if err == nil || !strings.Contains(err.Error(), "$."+tc.field) {
+				t.Errorf("%s → %s: %v", tc.source, target, err)
+			}
+		}
+	}
+	body := []byte(`{"model":"vm","max_tokens":null,"extension":true}`)
+	meta, err := inspectRequest(body, protocol.Messages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _, err := prepareGenericRequest(body, meta, protocol.Messages, store.ResolvedRoute{UpstreamProtocol: protocol.Messages, DefaultMaxOutputTokens: 10, MaxOutputTokens: 100, UpstreamModel: "real"})
+	if err != nil || string(raw) != `{"extension":true,"max_tokens":10,"model":"real"}` {
+		t.Fatalf("%s %v", raw, err)
+	}
+}
+
 func TestReasoningEffortReachesUpstream(t *testing.T) {
 	requests := map[string]string{
 		protocol.Chat:      `{"model":"virtual","messages":[{"role":"user","content":"hello"}],"reasoning_effort":%q}`,

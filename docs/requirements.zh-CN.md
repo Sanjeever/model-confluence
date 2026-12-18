@@ -133,7 +133,7 @@ Chat Completions / Messages 的工具定义转换到 Responses 时，未声明 `
 
 OpenAI 的 system/developer 与 Anthropic 顶层 system 不完全等价。首版只允许对话开头的高优先级指令，按原顺序折叠到目标协议的最高优先级指令区；对话中途出现 system/developer 指令时拒绝。
 
-当客户端没有提供最大输出 Token，而目标 Messages 入口要求该值时，使用候选配置的默认值。客户端值超过候选上限时，应在调用上游前拒绝；当前执行范围见第 17 节。
+普通候选在调用前校验最大输出 Token 为正整数且不超过候选上限。同协议和跨协议转入 Messages 时，缺少该值均使用候选默认值。Codex 例外见 6.3 节。
 
 ### 6.2 图片输入与明确不支持跨协议转换
 
@@ -473,7 +473,6 @@ OAuth 校验、异步登录状态和账号批量导入的单项失败沿用管�
 
 | 概念 / 设计依据 | 当前实现与处理边界 | 代码 / 测试依据 |
 | --- | --- | --- |
-| 输出 Token 上限（6.1） | 普通供应商未执行客户端超限拒绝；默认值只在跨协议转到 Messages 且客户端未给值时填充，同协议 Messages 不走该填充。Antigravity 已填充默认值并拒绝非正数或超限值；Codex 忽略输出长度属于 6.3 节明确例外。 | [请求转换](../internal/protocol/request.go)、[Antigravity 请求](../internal/protocol/antigravity_request.go)、[网关](../internal/gateway/handler.go) |
 | 明文推理与历史（6.1–6.3） | 跨协议请求仅 Messages→Chat 保留明文 thinking。拒绝 Chat 历史 `reasoning_content`、Responses reasoning item 和受保护的思考内容。响应展示不保证历史往返。 | [请求校验](../internal/protocol/validate_request.go) |
 | 受保护思考与 Messages 兼容（6.3） | Messages 响应转换不保留 signature、redacted_thinking 和 signature_delta。Responses 只提取明文 reasoning summary，不解析 encrypted_content。 | [流式解码](../internal/protocol/stream_decode.go) |
 | 特殊工具与 ID（6.1、7） | Responses 的 custom / shell / apply_patch 定义可以规范化为具名工具，但响应编码缺少原工具类型上下文，通常返回 function_call，不能保证特殊工具历史还原。跨协议转入 Responses 的请求会将超过 64 字符的调用 ID 映射为请求内短 ID，调用与结果使用同一映射，并避开已有 ID；其他调用 / 响应 ID 仍会复用，仅部分对象生成新 ID；没有独立源 / 目标 ID 日志字段。完整安全 ID 和类型往返要求仍是设计目标。 | [请求转换](../internal/protocol/request.go)、[ID 测试](../internal/protocol/request_test.go)、[工具定义](../internal/protocol/tools.go)、[响应编码](../internal/protocol/response.go)、[流式编码](../internal/protocol/stream_encode.go)、[日志 schema](../internal/store/migrations.go) |

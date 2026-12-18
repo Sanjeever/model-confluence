@@ -83,7 +83,7 @@ Support streaming and non-streaming text, multi-turn user and assistant messages
 - Fold initial system, developer and instruction messages into the target's highest priority area in order. Reject mid-conversation priority changes.
 - Preserve equivalent auto, none, required and named tool choices. Normalize Responses function, custom, shell and apply_patch client tools, restoring their types where required. For Chat or Messages tools converted to Responses, encode omitted `strict` as false and preserve explicit Chat values. See [tests](../internal/protocol/request_test.go).
 - Preserve the original effort string across `reasoning_effort`, `reasoning.effort` and `output_config.effort`. Providers decide validity and meaning. Do not map aliases or nearby levels. Record the requested value and inspect the upstream payload for the actual value.
-- Supply a missing Messages output limit from the candidate default. Reject values above the cap before calling upstream. See section 17 for exceptions.
+- Generic candidates check positive integer output limits against the configured maximum before forwarding. Fill missing Messages limits from the candidate default, including on pass-through. Codex ignores output limits as described in section 6.3.
 
 ### 6.2 Images and exclusions
 
@@ -228,7 +228,6 @@ These findings describe current implementation boundaries. Keep the design targe
 
 | Area | Current behavior and evidence |
 | --- | --- |
-| Output limits | Generic routes do not reject all over-limit requests. Only conversion to Messages supplies the missing default. [Antigravity](../internal/protocol/antigravity_request.go) defaults and checks limits. Codex intentionally ignores them. |
 | Reasoning | Requests preserve plain Messages thinking when converting to Chat. Cross-protocol validation rejects historical Chat `reasoning_content`, Responses reasoning items and protected thinking. Displayable output does not guarantee a round trip. |
 | Protected content | Messages response conversion omits signatures, redacted thinking and signature deltas. Responses extracts plain summaries, leaving encrypted content uninterpreted. |
 | Special tools and IDs | [Tool normalization](../internal/protocol/tools.go) may lose original type context and return function_call. Conversion to Responses shortens call IDs over 64 characters consistently within the request, avoiding collisions. Other IDs can be reused and separate source and target log fields are missing. |
