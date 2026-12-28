@@ -15,7 +15,7 @@
 - 在实时路由页查看当前请求流向、尝试与切换过程，按节点筛选并打开完整记录。
 
 - 提供 `/v1/chat/completions`、`/v1/responses`、`/v1/messages` 和 `/v1/models`。
-- 同协议治理式透传，跨协议支持非流式文本、SSE、图片输入和客户端工具调用；可转换明文推理输出，但不保证思考历史往返。
+- 同协议治理式透传，跨协议支持非流式文本、SSE、图片输入、客户端工具调用和[明文推理历史](docs/requirements.zh-CN.md#171-实现缺口)。
 - 虚拟模型、有序候选和供应商密钥池统一管理路由，针对可切换的上游错误重试、退避和冷却。
 - 保存请求与上游尝试的载荷、用量和耗时，提供使用记录、性能监控、用量统计和上游健康界面。
 - 支持通过浏览器登录或凭据文件导入 Codex OAuth、Antigravity OAuth 账号，账号池按需刷新令牌；[登录与远程部署](docs/operations.zh-CN.md#浏览器登录)、[Antigravity 实验性接入边界](docs/operations.zh-CN.md#antigravity-oauth)见运行说明。

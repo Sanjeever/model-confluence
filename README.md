@@ -9,7 +9,7 @@ English · [简体中文](README.zh-CN.md)
 A single-administrator AI gateway for private deployments. Route Codex, Claude Code and OpenAI-compatible clients through virtual models, ordered candidates and provider key pools. One Go executable embeds a React and TypeScript console. SQLite stores configuration and request history locally.
 
 - Serve `/v1/chat/completions`, `/v1/responses`, `/v1/messages` and `/v1/models`.
-- Preserve same-protocol extensions and convert supported text, SSE, image inputs and client tool calls. Some reasoning output can be converted. See [conversion limits](docs/requirements.md#17-known-gaps-and-compatibility-limits) before relying on multi-turn reasoning.
+- Preserve same-protocol extensions and convert supported text, SSE, image inputs, client tool calls and [plain reasoning history](docs/requirements.md#17-known-gaps-and-compatibility-limits).
 - Manage providers, access keys and routes. Use [browser sign-in](docs/operations.md#browser-sign-in) or import credentials for Codex and [experimental Antigravity](docs/operations.md#antigravity-oauth).
 - Follow live routing by node and inspect attempts and failover. Compare payloads, review usage, latency and health, preview routes and test compatibility. [Replay and storage controls](docs/operations.md#console-and-client-requests) help investigate requests and manage retention.
 

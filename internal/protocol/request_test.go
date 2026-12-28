@@ -14,7 +14,10 @@ func TestStrictConversionPaths(t *testing.T) {
 	for _, tc := range []struct{ source, target, body, path string }{
 		{Chat, Responses, `{"model":"m","messages":[],"response_format":{"type":"json_object"}}`, "$.response_format"},
 		{Chat, Messages, `{"model":"m","messages":[],"tools":[{"type":"function","function":{"name":"f","strict":true}}]}`, "$.tools[0].function.strict"},
-		{Chat, Responses, `{"model":"m","messages":[{"role":"assistant","reasoning_content":"x"}]}`, "$.messages[0].reasoning_content"},
+		{Chat, Responses, `{"model":"m","messages":[{"role":"user","reasoning_content":"x"}]}`, "$.messages[0].reasoning_content"},
+		{Responses, Chat, `{"model":"m","input":[{"type":"reasoning","summary":[],"encrypted_content":"x"}]}`, "$.input[0].encrypted_content"},
+		{Responses, Messages, `{"model":"m","input":[{"type":"reasoning","summary":[{"type":"summary_text","text":"x","unknown":1}]}]}`, "$.input[0].summary[0].unknown"},
+		{Messages, Responses, `{"model":"m","messages":[{"role":"user","content":[{"type":"thinking","thinking":"x"}]}]}`, "$.messages[0].content[0].type"},
 		{Responses, Chat, `{"model":"m","input":[{"role":"user","content":"x"},{"role":"developer","content":"later"}]}`, "$.input[1].role"},
 		{Messages, Chat, `{"model":"m","messages":[{"role":"assistant","content":[{"type":"thinking","signature":"secret","thinking":"x"}]}]}`, "$.messages[0].content[0].signature"},
 	} {

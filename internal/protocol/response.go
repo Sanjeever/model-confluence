@@ -152,23 +152,11 @@ func decodeResponsesResponse(body []byte) (Response, error) {
 			response.Blocks = append(response.Blocks, Block{Type: "tool_call", ToolCall: &ToolCall{ID: callID, Name: name, Arguments: normalizeArguments(arguments)}})
 			response.StopReason = "tool_use"
 		case "reasoning":
-			var summary []struct {
-				Type string `json:"type"`
-				Text string `json:"text"`
+			blocks, err := plainReasoning(item, "output.reasoning")
+			if err != nil {
+				return Response{}, err
 			}
-			if len(item["summary"]) > 0 {
-				if err := json.Unmarshal(item["summary"], &summary); err != nil {
-					return Response{}, err
-				}
-			}
-			for _, part := range summary {
-				if part.Type != "summary_text" {
-					return Response{}, fmt.Errorf("unsupported Responses reasoning summary %q", part.Type)
-				}
-				if part.Text != "" {
-					response.Blocks = append(response.Blocks, Block{Type: "reasoning", Text: part.Text})
-				}
-			}
+			response.Blocks = append(response.Blocks, blocks...)
 		default:
 			return Response{}, fmt.Errorf("unsupported Responses output item %q", itemType)
 		}

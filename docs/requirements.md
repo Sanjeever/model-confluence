@@ -228,7 +228,7 @@ These findings describe current implementation boundaries. Keep the design targe
 
 | Area | Current behavior and evidence |
 | --- | --- |
-| Reasoning | Requests preserve plain Messages thinking when converting to Chat. Cross-protocol validation rejects historical Chat `reasoning_content`, Responses reasoning items and protected thinking. Displayable output does not guarantee a round trip. |
+| Reasoning | [History tests](../internal/protocol/reasoning_test.go) cover assistant text in Chat `reasoning_content`, unsigned Messages `thinking` and plain Responses summaries across all six conversions. Responses also accepts `reasoning_text` content. Providers that require signed or encrypted history may reject these representations. |
 | Protected content | Messages response conversion omits signatures, redacted thinking and signature deltas. Responses extracts plain summaries, leaving encrypted content uninterpreted. |
 | Special tools and IDs | [Tool normalization](../internal/protocol/tools.go) may lose original type context and return function_call. Conversion to Responses shortens call IDs over 64 characters consistently within the request, avoiding collisions. Other IDs can be reused and separate source and target log fields are missing. |
 | Recovery | Generic 429 honors Retry-After. Generic exhausted keys require reset or replacement. Codex recognizes structured reset times. Classification supports exact nested error.code or error.type and top-level code or type. |

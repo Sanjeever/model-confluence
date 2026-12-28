@@ -146,7 +146,7 @@ Chat Completions 与 Responses 的 `detail` 支持 `auto`、`low`、`high`；Mes
 - 音频、视频和文件输入；
 - 结构化输出和 JSON Schema 响应格式；
 - provider-hosted web search、file search、computer use、code interpreter、image generation 和远程 MCP；
-- Anthropic thinking/signature、Responses reasoning/encrypted content 和供应商私有 reasoning_content 的跨协议往返；
+- 带签名或遮蔽的 Anthropic 思考状态、Responses 加密内容及其他供应商私有状态的跨协议往返；
 - `previous_response_id`、conversation、background 和其他服务端会话状态；
 - Responses WebSocket；
 - 服务端 compaction、prompt template、Batch、Files 等非生成端点。
@@ -475,7 +475,7 @@ OAuth 校验、异步登录状态和账号批量导入的单项失败沿用管�
 
 | 概念 / 设计依据 | 当前实现与处理边界 | 代码 / 测试依据 |
 | --- | --- | --- |
-| 明文推理与历史（6.1–6.3） | 跨协议请求仅 Messages→Chat 保留明文 thinking。拒绝 Chat 历史 `reasoning_content`、Responses reasoning item 和受保护的思考内容。响应展示不保证历史往返。 | [请求校验](../internal/protocol/validate_request.go) |
+| 明文推理与历史（6.1–6.3） | 六个跨协议方向支持 assistant 的 Chat `reasoning_content`、无签名 Messages `thinking` 与 Responses 明文摘要。Responses 也接受 `reasoning_text` 内容。要求签名或加密历史的上游可能拒绝这些表示。 | [历史测试](../internal/protocol/reasoning_test.go) |
 | 受保护思考与 Messages 兼容（6.3） | Messages 响应转换不保留 signature、redacted_thinking 和 signature_delta。Responses 只提取明文 reasoning summary，不解析 encrypted_content。 | [流式解码](../internal/protocol/stream_decode.go) |
 | 特殊工具与 ID（6.1、7） | Responses 的 custom / shell / apply_patch 定义可以规范化为具名工具，但响应编码缺少原工具类型上下文，通常返回 function_call，不能保证特殊工具历史还原。跨协议转入 Responses 的请求会将超过 64 字符的调用 ID 映射为请求内短 ID，调用与结果使用同一映射，并避开已有 ID；其他调用 / 响应 ID 仍会复用，仅部分对象生成新 ID；没有独立源 / 目标 ID 日志字段。完整安全 ID 和类型往返要求仍是设计目标。 | [请求转换](../internal/protocol/request.go)、[ID 测试](../internal/protocol/request_test.go)、[工具定义](../internal/protocol/tools.go)、[响应编码](../internal/protocol/response.go)、[流式编码](../internal/protocol/stream_encode.go)、[日志 schema](../internal/store/migrations.go) |
 | 密钥恢复与结构化错误（9） | 普通 429 可按 Retry-After 恢复；普通供应商 quota_exhausted 保持不可用，直至管理员重置或更换密钥，不读取可靠额度恢复信号；Codex 已读取结构化额度恢复时间。错误码读取兼容嵌套 error.code / error.type 及顶层 code / type，仍为精确匹配，不依赖错误文案。 | [错误分类](../internal/gateway/handler.go)、[密钥可用性](../internal/store/routing.go)、[状态重置测试](../internal/store/upstream_keys_test.go) |

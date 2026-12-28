@@ -98,6 +98,7 @@ func decodeChatRequest(body []byte) (Request, error) {
 	}
 	var messages []struct {
 		Role      string          `json:"role"`
+		Reasoning string          `json:"reasoning_content"`
 		Content   json.RawMessage `json:"content"`
 		ToolCalls []struct {
 			ID       string `json:"id"`
@@ -142,6 +143,9 @@ func decodeChatRequest(body []byte) (Request, error) {
 			return Request{}, fmt.Errorf("unsupported chat role %q", message.Role)
 		}
 		canonical := Message{Role: message.Role}
+		if message.Reasoning != "" {
+			canonical.Blocks = append(canonical.Blocks, Block{Type: "reasoning", Text: message.Reasoning})
+		}
 		if len(message.Content) > 0 && !bytes.Equal(message.Content, []byte("null")) {
 			blocks, err := decodeChatContentBlocks(message.Content, path+".content")
 			if err != nil {
@@ -225,6 +229,17 @@ func decodeResponsesRequest(body []byte) (Request, error) {
 			_ = json.Unmarshal(item["role"], &role)
 			path := fmt.Sprintf("input[%d]", index)
 			switch itemType {
+			case "reasoning":
+				blocks, err := plainReasoning(item, "$."+path)
+				if err != nil {
+					return Request{}, err
+				}
+				if len(blocks) == 0 {
+					return Request{}, fmt.Errorf("$.%s.summary: 缺少明文推理", path)
+				}
+				for _, b := range blocks {
+					appendBlock(&request.Messages, "assistant", b)
+				}
 			case "", "message":
 				if role == "system" || role == "developer" {
 					text, err := decodeResponsesContent(item["content"])
@@ -241,7 +256,13 @@ func decodeResponsesRequest(body []byte) (Request, error) {
 				if err != nil {
 					return Request{}, err
 				}
-				request.Messages = append(request.Messages, Message{Role: role, Blocks: blocks})
+				if role == "assistant" && len(request.Messages) > 0 && request.Messages[len(request.Messages)-1].Role == "assistant" {
+					for _, b := range blocks {
+						appendBlock(&request.Messages, role, b)
+					}
+				} else {
+					request.Messages = append(request.Messages, Message{Role: role, Blocks: blocks})
+				}
 			case "input_text":
 				var text string
 				if err := json.Unmarshal(item["text"], &text); err != nil {
@@ -448,6 +469,15 @@ func encodeResponsesRequest(request Request) ([]byte, error) {
 			return nil, err
 		}
 		for _, block := range message.Blocks {
+			if block.Type == "reasoning" {
+				input = append(input, map[string]any{"type": "reasoning", "summary": []any{map[string]string{"type": "summary_text", "text": block.Text}}})
+			}
+		}
+		if content != nil && message.Role == "assistant" {
+			input = append(input, map[string]any{"type": "message", "role": message.Role, "content": content})
+			content = nil
+		}
+		for _, block := range message.Blocks {
 			if block.Type == "tool_call" {
 				input = append(input, map[string]any{"type": "function_call", "call_id": callID(block.ToolCall.ID), "name": block.ToolCall.Name, "arguments": string(block.ToolCall.Arguments)})
 			}
@@ -496,6 +526,8 @@ func encodeMessagesRequest(request Request) ([]byte, error) {
 		content := make([]any, 0, len(message.Blocks))
 		for blockIndex, block := range message.Blocks {
 			switch block.Type {
+			case "reasoning":
+				content = append(content, map[string]any{"type": "thinking", "thinking": block.Text})
 			case "text":
 				content = append(content, map[string]any{"type": "text", "text": block.Text})
 			case "image":

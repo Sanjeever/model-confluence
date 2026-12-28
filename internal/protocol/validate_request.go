@@ -99,7 +99,7 @@ func validateConversionInput(body []byte, source, target string, ignored *[]stri
 	}
 	for _, field := range []string{"instructions", "system"} {
 		if fieldPresent(root[field]) {
-			if err := validateContent(root[field], "$."+field, target, ignored); err != nil {
+			if err := validateContent(root[field], "$."+field, "", ignored); err != nil {
 				return err
 			}
 		}
@@ -123,6 +123,9 @@ func validateConversionInput(body []byte, source, target string, ignored *[]stri
 			allowed := "role content"
 			if source == Chat {
 				allowed += " tool_calls tool_call_id"
+				if target != Antigravity {
+					allowed += " reasoning_content"
+				}
 			}
 			if source == Responses {
 				var header struct {
@@ -132,16 +135,21 @@ func validateConversionInput(body []byte, source, target string, ignored *[]stri
 					return fmt.Errorf("%s: %w", path, err)
 				}
 				switch header.Type {
+				case "reasoning":
+					if target == Antigravity {
+						return fmt.Errorf("%s.type: Antigravity 不支持推理历史", path)
+					}
+					allowed = "type id summary content status"
 				case "input_image":
 					allowed = "type image_url detail"
 				case "input_text":
 					allowed = "type text"
 				case "function_call":
-					allowed = "type id call_id name arguments"
+					allowed = "type id call_id name arguments status"
 				case "function_call_output":
 					allowed = "type id call_id output"
 				default:
-					allowed += " type id"
+					allowed += " type id status"
 				}
 			}
 			item, err := conversionObject(message, path, allowed, ignored)
@@ -149,6 +157,12 @@ func validateConversionInput(body []byte, source, target string, ignored *[]stri
 				return err
 			}
 			role := fieldString(item["role"])
+			if fieldPresent(item["status"]) && fieldString(item["status"]) != "completed" {
+				return fmt.Errorf("%s.status: 需要已完成的历史", path)
+			}
+			if fieldPresent(item["reasoning_content"]) && (role != "assistant" || fieldString(item["reasoning_content"]) == "") {
+				return fmt.Errorf("%s.reasoning_content: 需要 assistant 的非空明文", path)
+			}
 			if role == "system" || role == "developer" {
 				if seenContent {
 					return fmt.Errorf("%s.role: 不支持对话中途的 system/developer", path)
@@ -156,9 +170,16 @@ func validateConversionInput(body []byte, source, target string, ignored *[]stri
 			} else {
 				seenContent = true
 			}
+			if source == Responses && fieldString(item["type"]) == "reasoning" {
+				continue
+			}
 			for _, field := range []string{"content", "output"} {
 				if fieldPresent(item[field]) {
-					if err := validateContent(item[field], path+"."+field, target, ignored); err != nil {
+					var history string
+					if role == "assistant" && field == "content" && target != Antigravity {
+						history = source
+					}
+					if err := validateContent(item[field], path+"."+field, history, ignored); err != nil {
 						return err
 					}
 				}
@@ -269,7 +290,7 @@ func validateConversionInput(body []byte, source, target string, ignored *[]stri
 	return nil
 }
 
-func validateContent(raw json.RawMessage, path, target string, ignored *[]string) error {
+func validateContent(raw json.RawMessage, path, history string, ignored *[]string) error {
 	raw = bytes.TrimSpace(raw)
 	if !fieldPresent(raw) || raw[0] == '"' {
 		return nil
@@ -289,12 +310,15 @@ func validateContent(raw json.RawMessage, path, target string, ignored *[]string
 		fields := "type"
 		switch header.Type {
 		case "thinking":
-			if target != Chat {
+			if history != Messages {
 				return fmt.Errorf("%s.type: 不支持转换 thinking", bp)
 			}
 			fields += " thinking"
 		case "text", "input_text", "output_text":
 			fields += " text cache_control"
+			if history == Responses && header.Type == "output_text" {
+				fields += " annotations"
+			}
 		case "image_url":
 			fields += " image_url"
 		case "input_image":
@@ -311,6 +335,12 @@ func validateContent(raw json.RawMessage, path, target string, ignored *[]string
 		block, err := conversionObject(raw, bp, fields, ignored)
 		if err != nil {
 			return err
+		}
+		if fieldPresent(block["annotations"]) {
+			var annotations []json.RawMessage
+			if json.Unmarshal(block["annotations"], &annotations) != nil || len(annotations) != 0 {
+				return fmt.Errorf("%s.annotations: 无法转换非空注释", bp)
+			}
 		}
 		if header.Type == "image_url" {
 			if _, err := conversionObject(block["image_url"], bp+".image_url", "url detail", ignored); err != nil {
@@ -335,7 +365,7 @@ func validateContent(raw json.RawMessage, path, target string, ignored *[]string
 			if fieldPresent(block["is_error"]) && string(block["is_error"]) != "false" && string(block["is_error"]) != "true" {
 				return fmt.Errorf("%s.is_error 必须为布尔值", bp)
 			}
-			if err := validateContent(block["content"], bp+".content", target, ignored); err != nil {
+			if err := validateContent(block["content"], bp+".content", "", ignored); err != nil {
 				return err
 			}
 		}
