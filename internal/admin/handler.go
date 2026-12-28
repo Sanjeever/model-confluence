@@ -36,6 +36,7 @@ type Handler struct {
 type upstreamTester interface {
 	TestModel(context.Context, string, string) (int, []byte, string)
 	ListProviderModels(context.Context, int64) (*gateway.ModelCatalog, error)
+	ProbeCatalog(context.Context, store.Provider) (*gateway.ModelCatalog, error)
 }
 
 func NewHandler(store *store.Store, clientIP *httpx.ClientIPResolver, tester upstreamTester) *Handler {
@@ -83,6 +84,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/admin/provider-options", h.requireSession(http.HandlerFunc(h.listProviderOptions)))
 	mux.Handle("GET /api/admin/providers/{id}/models", h.requireSession(http.HandlerFunc(h.providerModels)))
 	mux.Handle("POST /api/admin/providers", h.requireSession(h.requireCSRF(http.HandlerFunc(h.createProvider))))
+	mux.Handle("POST /api/admin/providers/probe", h.requireSession(h.requireCSRF(http.HandlerFunc(h.probeProvider))))
 	mux.Handle("PATCH /api/admin/providers/{id}", h.requireSession(h.requireCSRF(http.HandlerFunc(h.updateProvider))))
 	mux.Handle("PUT /api/admin/providers/{id}", h.requireSession(h.requireCSRF(http.HandlerFunc(h.editProvider))))
 	mux.Handle("DELETE /api/admin/providers/{id}", h.requireSession(h.requireCSRF(http.HandlerFunc(h.deleteProvider))))
@@ -507,6 +509,29 @@ func (h *Handler) providerModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, models)
+}
+
+func (h *Handler) probeProvider(w http.ResponseWriter, r *http.Request) {
+	input, ok := decodeProviderInput(w, r)
+	if !ok {
+		return
+	}
+	if input.Kind != store.ProviderGeneric && input.Kind != "" {
+		httpx.WriteJSON(w, 400, map[string]string{"error_code": "invalid_provider_type", "error": "供应商类型无效"})
+		return
+	}
+	p := store.Provider{AuthType: input.AuthType, AuthHeader: input.AuthHeader, StaticHeaders: input.StaticHeaders, Endpoints: input.Endpoints}
+	for _, k := range input.Keys {
+		if k.ID == 0 && (k.Enabled == nil || *k.Enabled) {
+			p.Keys = append(p.Keys, store.UpstreamKey{Enabled: true, Secret: k.Secret, ExpiresAt: k.ExpiresAt})
+		}
+	}
+	result, err := h.tester.ProbeCatalog(r.Context(), p)
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusBadGateway, apperr.From(err))
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, result)
 }
 
 func (h *Handler) createProvider(w http.ResponseWriter, r *http.Request) {

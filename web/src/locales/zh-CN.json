@@ -1,4 +1,9 @@
 {
+  "quickProvider": "快速添加",
+  "fillEndpoints": "填入协议端点",
+  "invalidBaseURL": "请输入不含凭据、查询参数或片段的 HTTP(S) 地址",
+  "quickProviderHelp": "从基础地址或完整端点填入下方配置。探测目录会发送密钥，请先核对地址。",
+  "probeCatalog": "探测模型目录",
   "catalogCount": "发现 {{amount}} 个模型",
   "error_catalog_data_missing": "模型目录缺少 data 数组",
   "compatibilityChecks": "兼容性验证",

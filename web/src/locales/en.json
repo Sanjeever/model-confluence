@@ -1,4 +1,9 @@
 {
+  "quickProvider": "Quick setup",
+  "fillEndpoints": "Fill endpoints",
+  "invalidBaseURL": "Enter an HTTP(S) URL without credentials, query or fragment",
+  "quickProviderHelp": "Fill from a base URL or full endpoint. Review the URLs before sending your key to probe the catalogs.",
+  "probeCatalog": "Probe catalogs",
   "catalogCount": "{{amount}} models found",
   "error_catalog_data_missing": "Missing data array in the model catalog",
   "compatibilityChecks": "Compatibility checks",

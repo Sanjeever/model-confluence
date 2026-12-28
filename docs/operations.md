@@ -109,6 +109,8 @@ Expand a route to preview protocol, streaming, tools and parallel tool eligibili
 
 Use **More filters** in Requests to match status, exact provider, virtual model, upstream model and protocols. Upstream conditions match one attempt, including failures before failover. Select a request and timeline entry to inspect payloads. **Copy diagnostic summary** copies the version, request ID, protocols, statuses and timings for each attempt. It omits configured names, endpoints, headers, payloads and raw errors. **Conversion diff** compares JSON paths. **Replay** edits the original body and issues a new request under the original key identity with current configuration. It links the two records and preserves Anthropic version and beta and OpenAI beta headers. Never reuse recorded authentication, cookies or proxy origin headers. Replay requires a finished request, retained payload and active key. It has a two-minute timeout and executes no external tools.
 
+For quick setup, enter a base URL or generation URL, fill in endpoints, review them and enter a key. **Probe catalogs** sends credentials to the configured directories without saving or generating text. Each distinct directory is queried once per eligible key until success or a non-authentication error. Results list models, not verified capabilities.
+
 ### Model API examples
 
 Replace the sample access key and virtual model with your own. On macOS or Linux run the following commands.

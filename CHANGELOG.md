@@ -8,6 +8,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- Fill provider endpoints from a URL and probe the catalogs before saving.
 - Model lookup checks distinct protocol directories and reports partial failures.
 
 ## [1.11.2] - 2026-12-18

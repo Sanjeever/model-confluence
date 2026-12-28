@@ -1,4 +1,7 @@
 import { useTranslation } from 'react-i18next'
+import { useState } from 'react'
+import { suggestEndpoints } from '../providerEndpoints'
+import { CatalogResults, type ModelCatalog } from '../components/CatalogResults'
 import { Controller, useFieldArray, useForm } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -94,58 +97,86 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
   const oauth = kind !== 'generic'
   const guard = useUnsavedChanges(form.formState.isDirty)
   const returnTo = `/providers${location.search}`
+  const [base, setBase] = useState('')
+  const [invalid, setInvalid] = useState(false)
+  function providerBody(values: ProviderForm) {
+    return values.kind !== 'generic'
+      ? { name: values.name, kind: values.kind }
+      : {
+          kind: values.kind,
+          name: values.name,
+          auth_type: values.auth_type,
+          auth_header: values.auth_header,
+          endpoints: Object.fromEntries(
+            (
+              [
+                ['chat_completions', values.chat_completions],
+                ['responses', values.responses],
+                ['messages', values.messages],
+              ] as const
+            ).filter((entry) => !!entry[1]),
+          ),
+          static_headers: values.static_headers.trim()
+            ? JSON.parse(values.static_headers)
+            : {},
+          quota_codes: values.quota_codes
+            .split('\n')
+            .map((value) => value.trim())
+            .filter(Boolean),
+          keys: values.keys.map((key) => ({
+            id: key.id ?? 0,
+            name: key.name,
+            secret:
+              key.id &&
+              provider?.keys.find((item) => item.id === key.id)?.secret ===
+                key.secret
+                ? ''
+                : key.secret,
+            enabled: key.enabled,
+            expires_at: key.expires_at
+              ? dayjs(key.expires_at).toISOString()
+              : null,
+          })),
+        }
+  }
+  const probe = useMutation({
+    mutationFn: (values: ProviderForm) =>
+      api<ModelCatalog>('/api/admin/providers/probe', {
+        method: 'POST',
+        body: JSON.stringify(providerBody(values)),
+      }),
+  })
+  function fillEndpoints() {
+    const suggestion = suggestEndpoints(base)
+    setInvalid(!suggestion)
+    if (!suggestion) return
+    probe.reset()
+    if (!form.getValues('name'))
+      form.setValue('name', suggestion.host, {
+        shouldDirty: true,
+        shouldValidate: true,
+      })
+    for (const name of ['chat_completions', 'responses', 'messages'] as const) {
+      form.setValue(name, suggestion[name], { shouldDirty: true })
+    }
+  }
   const save = useMutation({
     mutationFn: (values: ProviderForm) => {
-      const body =
-        values.kind !== 'generic'
-          ? { name: values.name, kind: values.kind }
-          : {
-              kind: values.kind,
-              name: values.name,
-              auth_type: values.auth_type,
-              auth_header: values.auth_header,
-              endpoints: Object.fromEntries(
-                (
-                  [
-                    ['chat_completions', values.chat_completions],
-                    ['responses', values.responses],
-                    ['messages', values.messages],
-                  ] as const
-                ).filter((entry) => !!entry[1]),
-              ),
-              static_headers: values.static_headers.trim()
-                ? JSON.parse(values.static_headers)
-                : {},
-              quota_codes: values.quota_codes
-                .split('\n')
-                .map((value) => value.trim())
-                .filter(Boolean),
-              keys: values.keys.map((key) => ({
-                id: key.id ?? 0,
-                name: key.name,
-                secret:
-                  key.id &&
-                  provider?.keys.find((item) => item.id === key.id)?.secret ===
-                    key.secret
-                    ? ''
-                    : key.secret,
-                enabled: key.enabled,
-                expires_at: key.expires_at
-                  ? dayjs(key.expires_at).toISOString()
-                  : null,
-              })),
-            }
       return api<Provider | undefined>(
         provider
           ? `/api/admin/providers/${provider.id}`
           : '/api/admin/providers',
-        { method: provider ? 'PUT' : 'POST', body: JSON.stringify(body) },
+        {
+          method: provider ? 'PUT' : 'POST',
+          body: JSON.stringify(providerBody(values)),
+        },
       )
     },
     onSuccess: (result) => {
       guard.allowNavigation()
       client.invalidateQueries({ queryKey: ['providers'] })
       client.invalidateQueries({ queryKey: ['provider-options'] })
+      client.removeQueries({ queryKey: ['provider-models'] })
       client.invalidateQueries({ queryKey: ['health'] })
       if (!provider && oauth && result) {
         client.setQueryData(['providers', 'detail', String(result.id)], result)
@@ -185,7 +216,7 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
           <Button
             type="submit"
             form="provider-editor"
-            disabled={save.isPending}
+            disabled={save.isPending || probe.isPending}
           >
             {save.isPending && <Loader2 className="animate-spin" />}
             {!provider && oauth ? t('createAndAddAccount') : t('save')}
@@ -195,10 +226,42 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
       <ErrorNotice error={save.error} />
       <form
         id="provider-editor"
+        onChange={() => probe.reset()}
         onSubmit={form.handleSubmit((values) => save.mutate(values))}
         noValidate
       >
-        <fieldset disabled={save.isPending}>
+        <fieldset disabled={save.isPending || probe.isPending}>
+          {!provider && !oauth && (
+            <section className="editor-section">
+              <h2 className="section-heading">{t('quickProvider')}</h2>
+              <div className="flex max-w-3xl flex-wrap gap-2">
+                <Input
+                  value={base}
+                  className="min-w-48 flex-1 font-mono text-xs"
+                  placeholder="https://api.example.com/v1"
+                  aria-label="Base URL"
+                  aria-invalid={invalid}
+                  onChange={(e) => {
+                    setBase(e.target.value)
+                    setInvalid(false)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      fillEndpoints()
+                    }
+                  }}
+                />
+                <Button variant="outline" onClick={fillEndpoints}>
+                  {t('fillEndpoints')}
+                </Button>
+              </div>
+              {invalid && <p className="field__error">{t('invalidBaseURL')}</p>}
+              <p className="mt-2 text-xs text-muted-foreground">
+                {t('quickProviderHelp')}
+              </p>
+            </section>
+          )}
           <section className="editor-section">
             <h2 className="section-heading">{t('basicSettings')}</h2>
             <div className="grid gap-5 sm:max-w-2xl sm:grid-cols-2">
@@ -449,6 +512,19 @@ function ProviderEditor({ provider }: { provider?: Provider }) {
                     </div>
                   ))}
                 </div>
+                {!provider && (
+                  <div className="mt-4 space-y-2">
+                    <Button
+                      variant="outline"
+                      onClick={form.handleSubmit((v) => probe.mutate(v))}
+                    >
+                      {probe.isPending && <Loader2 className="animate-spin" />}
+                      {t('probeCatalog')}
+                    </Button>
+                    <ErrorNotice error={probe.error} />
+                    {probe.data && <CatalogResults catalog={probe.data} />}
+                  </div>
+                )}
               </section>
               <section className="editor-section">
                 <details open={!!form.formState.errors.static_headers}>
