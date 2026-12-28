@@ -1,4 +1,12 @@
 {
+  "fromCatalog": "Create from catalog",
+  "batchHint": "Each selected model gets its own route with the editor defaults. Verify streaming and tool support after creation.",
+  "modelPrefix": "Virtual model prefix",
+  "selectMatching": "Select matching models",
+  "createdRoute": "Created {{name}}",
+  "routeFor": "Virtual name for {{name}}",
+  "duplicateRoutes": "Use a different virtual name for each model.",
+  "createRoutes": "Create {{amount}} routes",
   "quickProvider": "Quick setup",
   "fillEndpoints": "Fill endpoints",
   "invalidBaseURL": "Enter an HTTP(S) URL without credentials, query or fragment",

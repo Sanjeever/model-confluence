@@ -111,6 +111,8 @@ Use **More filters** in Requests to match status, exact provider, virtual model,
 
 For quick setup, enter a base URL or generation URL, fill in endpoints, review them and enter a key. **Probe catalogs** sends credentials to the configured directories without saving or generating text. Each distinct directory is queried once per eligible key until success or a non-authentication error. Results list models, not verified capabilities.
 
+In **Model routes → Create from catalog**, choose a provider and one configured upstream protocol, fetch the directory, then select models. Review names and the optional prefix. Each selection creates one independent route using the editor defaults. Successful rows remain saved if another fails. Correct failed names and retry. Test actual capabilities after creation.
+
 ### Model API examples
 
 Replace the sample access key and virtual model with your own. On macOS or Linux run the following commands.

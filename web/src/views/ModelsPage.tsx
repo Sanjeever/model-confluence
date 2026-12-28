@@ -21,6 +21,7 @@ import DataTable from '../components/DataTable'
 import JsonPayload from '../components/JsonPayload'
 import RouteDiagnostics from '../components/RouteDiagnostics'
 import CompatibilityChecks from '../components/CompatibilityChecks'
+import { BatchModels } from '../components/BatchModels'
 import { protocolName } from '../components/Status'
 import {
   ConfirmButton,
@@ -199,6 +200,7 @@ export default function ModelsPage() {
   return (
     <>
       <PageHeader title={t('modelRoutes')}>
+        {providers.data && <BatchModels providers={providers.data} />}
         {providers.data?.length ? (
           <Button asChild>
             <Link to={`/models/new${location.search}`}>

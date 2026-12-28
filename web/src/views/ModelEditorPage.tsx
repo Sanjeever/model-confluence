@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { defaultProtocol } from '../modelDefaults'
 import { useState } from 'react'
 import {
   Controller,
@@ -684,18 +685,4 @@ function configuredProtocols(
   const endpoints =
     providers.find((provider) => provider.id === id)?.endpoints ?? {}
   return protocolNames.filter((protocol) => !!endpoints[protocol])
-}
-function defaultProtocol(
-  protocol: Protocol,
-  position: number,
-): CandidateProtocol {
-  return {
-    protocol,
-    position,
-    supports_stream: true,
-    supports_tools: true,
-    supports_parallel_tools: true,
-    effort_levels: [],
-    supports_stream_usage: protocol === 'chat_completions',
-  }
 }
