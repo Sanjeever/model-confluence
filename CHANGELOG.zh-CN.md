@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+## [1.11.3] - 2026-12-28
+
+[发布说明](docs/releases/1.11.3.zh-CN.md)
+
 ### 新增
 
 - Responses 文本自定义工具、本地 shell 和补丁工具经 Chat 或 Messages 上游后，在 JSON 和 SSE 中还原原生调用类型，支持下一轮回传调用与结果。
@@ -133,7 +137,8 @@
 
 - 转入 Responses 时保留工具 `strict` 未指定的语义。更新腾讯云 Token Plan 地址，已有供应商需重新应用模板。
 
-[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.2...HEAD
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.3...HEAD
+[1.11.3]: https://github.com/Sanjeever/model-confluence/compare/v1.11.2...v1.11.3
 [1.11.2]: https://github.com/Sanjeever/model-confluence/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/Sanjeever/model-confluence/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/Sanjeever/model-confluence/compare/v1.10.1...v1.11.0

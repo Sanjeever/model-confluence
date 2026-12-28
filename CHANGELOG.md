@@ -6,6 +6,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+## [1.11.3] - 2026-12-28
+
+[Release notes](docs/releases/1.11.3.md)
+
 ### Added
 
 - Restore Responses text custom tools, local shell and patch calls in JSON and SSE after conversion to Chat or Messages. Preserve calls and results in subsequent requests.
@@ -133,7 +137,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Preserved omitted tool `strict` settings when converting to Responses and updated Tencent Cloud Token Plan endpoints. Reapply the template to update existing providers.
 
-[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.2...HEAD
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.3...HEAD
+[1.11.3]: https://github.com/Sanjeever/model-confluence/compare/v1.11.2...v1.11.3
 [1.11.2]: https://github.com/Sanjeever/model-confluence/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/Sanjeever/model-confluence/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/Sanjeever/model-confluence/compare/v1.10.1...v1.11.0
