@@ -76,6 +76,30 @@ func validateSpecialArguments(kind string, raw json.RawMessage, path string) err
 
 func isString(raw json.RawMessage) bool { return len(raw) > 0 && raw[0] == '"' }
 
+func specialItem(kind, id, name string, args json.RawMessage) (map[string]any, error) {
+	if id == "" {
+		return nil, fmt.Errorf("%s: 上游未返回工具调用 ID", name)
+	}
+	if err := validateSpecialArguments(kind, args, "tool_call.arguments"); err != nil {
+		return nil, err
+	}
+	switch kind {
+	case "custom":
+		var value struct {
+			Input string `json:"input"`
+		}
+		if err := json.Unmarshal(args, &value); err != nil {
+			return nil, err
+		}
+		return map[string]any{"type": "custom_tool_call", "id": newID("ctc"), "call_id": id, "name": name, "input": value.Input}, nil
+	case "shell":
+		return map[string]any{"type": "shell_call", "id": newID("sh"), "call_id": id, "status": "completed", "action": args}, nil
+	case "apply_patch":
+		return map[string]any{"type": "apply_patch_call", "id": newID("apc"), "call_id": id, "status": "completed", "operation": args}, nil
+	}
+	return nil, fmt.Errorf("unsupported Responses tool %q", kind)
+}
+
 func decodeSpecialHistory(item map[string]json.RawMessage, path string) (string, Block, error) {
 	kind := fieldString(item["type"])
 	id := fieldString(item["call_id"])

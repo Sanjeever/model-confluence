@@ -167,7 +167,7 @@ func TestGenericOutputLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, target := range []string{tc.source, protocol.Messages} {
-			_, _, err := prepareGenericRequest(body, meta, tc.source, store.ResolvedRoute{UpstreamProtocol: target, MaxOutputTokens: 100})
+			_, _, err := prepareGenericRequest(body, meta, tc.source, store.ResolvedRoute{UpstreamProtocol: target, MaxOutputTokens: 100}, new(protocol.Conversion))
 			if err == nil || !strings.Contains(err.Error(), "$."+tc.field) {
 				t.Errorf("%s → %s: %v", tc.source, target, err)
 			}
@@ -178,7 +178,7 @@ func TestGenericOutputLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, _, err := prepareGenericRequest(body, meta, protocol.Messages, store.ResolvedRoute{UpstreamProtocol: protocol.Messages, DefaultMaxOutputTokens: 10, MaxOutputTokens: 100, UpstreamModel: "real"})
+	raw, _, err := prepareGenericRequest(body, meta, protocol.Messages, store.ResolvedRoute{UpstreamProtocol: protocol.Messages, DefaultMaxOutputTokens: 10, MaxOutputTokens: 100, UpstreamModel: "real"}, new(protocol.Conversion))
 	if err != nil || string(raw) != `{"extension":true,"max_tokens":10,"model":"real"}` {
 		t.Fatalf("%s %v", raw, err)
 	}

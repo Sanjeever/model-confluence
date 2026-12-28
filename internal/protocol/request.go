@@ -14,7 +14,18 @@ func ConvertRequest(body []byte, from, to, upstreamModel string, defaultMaxOutpu
 	return converted, err
 }
 
+// Conversion 在一次上游尝试内保存还原 Responses 客户端工具所需的声明。
+type Conversion struct {
+	// 规范化工具名对应的原生类型，普通函数不登记。
+	special map[string]string
+}
+
 func ConvertRequestWithIgnored(body []byte, from, to, upstreamModel string, defaultMaxOutputTokens int) ([]byte, []string, error) {
+	return new(Conversion).Request(body, from, to, upstreamModel, defaultMaxOutputTokens)
+}
+
+func (c *Conversion) Request(body []byte, from, to, upstreamModel string, defaultMaxOutputTokens int) ([]byte, []string, error) {
+	c.special = nil
 	var ignored []string
 	if err := validateConversionInput(body, from, to, &ignored); err != nil {
 		return nil, nil, err
@@ -24,6 +35,16 @@ func ConvertRequestWithIgnored(body []byte, from, to, upstreamModel string, defa
 		return nil, nil, err
 	}
 	request.Model = upstreamModel
+	if from == Responses {
+		for _, tool := range request.Tools {
+			if tool.Kind != "function" {
+				if c.special == nil {
+					c.special = make(map[string]string)
+				}
+				c.special[tool.Name] = tool.Kind
+			}
+		}
+	}
 	if to == Responses && from != Responses {
 		for i := range request.Tools {
 			if request.Tools[i].Strict == nil {

@@ -10,11 +10,18 @@ import (
 )
 
 func ConvertResponse(body []byte, from, to, virtualModel string) ([]byte, error) {
+	return new(Conversion).Response(body, from, to, virtualModel)
+}
+
+func (c *Conversion) Response(body []byte, from, to, virtualModel string) ([]byte, error) {
 	response, err := DecodeResponse(body, from)
 	if err != nil {
 		return nil, err
 	}
 	response.Model = virtualModel
+	if to == Responses {
+		return encodeResponsesResponse(response, c.special)
+	}
 	return EncodeResponse(response, to)
 }
 
@@ -36,7 +43,7 @@ func EncodeResponse(response Response, protocol string) ([]byte, error) {
 	case Chat:
 		return encodeChatResponse(response)
 	case Responses:
-		return encodeResponsesResponse(response)
+		return encodeResponsesResponse(response, nil)
 	case Messages:
 		return encodeMessagesResponse(response)
 	default:
@@ -241,7 +248,7 @@ func encodeChatResponse(response Response) ([]byte, error) {
 	return json.Marshal(result)
 }
 
-func encodeResponsesResponse(response Response) ([]byte, error) {
+func encodeResponsesResponse(response Response, special map[string]string) ([]byte, error) {
 	responseID := idOr(response.ID, "resp")
 	output := make([]any, 0)
 	var text, reasoning string
@@ -260,7 +267,16 @@ func encodeResponsesResponse(response Response) ([]byte, error) {
 	}
 	for _, block := range response.Blocks {
 		if block.Type == "tool_call" {
-			output = append(output, map[string]any{"id": newID("fc"), "type": "function_call", "status": "completed", "call_id": block.ToolCall.ID, "name": block.ToolCall.Name, "arguments": string(block.ToolCall.Arguments)})
+			call := block.ToolCall
+			if kind := special[call.Name]; kind != "" {
+				item, err := specialItem(kind, call.ID, call.Name, call.Arguments)
+				if err != nil {
+					return nil, err
+				}
+				output = append(output, item)
+			} else {
+				output = append(output, map[string]any{"id": newID("fc"), "type": "function_call", "status": "completed", "call_id": call.ID, "name": call.Name, "arguments": string(call.Arguments)})
+			}
 		}
 	}
 	status := "completed"

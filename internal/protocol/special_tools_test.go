@@ -49,6 +49,52 @@ func TestSpecialToolHistory(t *testing.T) {
 		}
 	}
 }
+func TestSpecialToolJSONRoundTrip(t *testing.T) {
+	for _, target := range []string{Chat, Messages} {
+		var conversion Conversion
+		_, _, err := conversion.Request([]byte(`{"model":"m","input":"hi","tools":`+specialDefinitions+`}`), Responses, target, "real", 512)
+		if err != nil {
+			t.Fatal(err)
+		}
+		upstream := Response{Model: "real", StopReason: "tool_use"}
+		for _, call := range []*ToolCall{
+			{ID: "c", Name: "write_text", Arguments: json.RawMessage(`{"input":"raw\ntext"}`)},
+			{ID: "s", Name: "shell", Arguments: json.RawMessage(`{"commands":["echo ok"]}`)},
+			{ID: "p", Name: "apply_patch", Arguments: json.RawMessage(`{"type":"delete_file","path":"test"}`)},
+			{ID: "f", Name: "normal", Arguments: json.RawMessage(`{}`)},
+		} {
+			upstream.Blocks = append(upstream.Blocks, Block{Type: "tool_call", ToolCall: call})
+		}
+		body, err := EncodeResponse(upstream, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := conversion.Response(body, target, Responses, "m")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var output struct{ Output []json.RawMessage }
+		if json.Unmarshal(raw, &output) != nil || len(output.Output) != 4 {
+			t.Fatalf("%s", raw)
+		}
+		for i, kind := range []string{"custom_tool_call", "shell_call", "apply_patch_call", "function_call"} {
+			var item struct{ Type string }
+			if json.Unmarshal(output.Output[i], &item) != nil || item.Type != kind {
+				t.Fatalf("%s", raw)
+			}
+		}
+		history := `{"model":"m","input":[` + string(output.Output[0]) + "," + string(output.Output[1]) + "," + string(output.Output[2]) + "," + specialResults + `]}`
+		next, err := ConvertRequest([]byte(history), Responses, target, "real", 256)
+		if err != nil || !strings.Contains(string(next), "raw") {
+			t.Fatalf("%s: %v", next, err)
+		}
+		plain, err := ConvertResponse(body, target, Responses, "m")
+		if err != nil || strings.Contains(string(plain), "shell_call") {
+			t.Fatalf("leaked tool context: %s %v", plain, err)
+		}
+	}
+}
+
 func TestSpecialToolRejections(t *testing.T) {
 	for _, tc := range []struct{ input, path string }{
 		{`"input":"hi","tools":[{"type":"shell"},{"type":"function","name":"shell"}]`, "$.tools[1].name"},

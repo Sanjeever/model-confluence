@@ -384,12 +384,13 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 			continue
 		}
 		var upstreamBody []byte
+		var conversion protocol.Conversion
 		var ignored []string
 		isCodex := route.Provider.Kind == store.ProviderCodexOAuth
 		if isCodex {
 			upstreamBody, ignored, err = codex.PrepareRequest(body, inboundProtocol, route.UpstreamModel)
 		} else {
-			upstreamBody, ignored, err = prepareGenericRequest(body, requestMeta, inboundProtocol, route)
+			upstreamBody, ignored, err = prepareGenericRequest(body, requestMeta, inboundProtocol, route, &conversion)
 		}
 		if err != nil {
 			finishError(http.StatusBadRequest, "invalid_request", err.Error())
@@ -556,7 +557,7 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 		} else if requestMeta.Stream {
 			err = h.proxyStream(w, r.Context(), response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, diagnostics, stream, clientWantsStreamUsage(body))
 		} else {
-			err = h.proxyBuffered(w, response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, diagnostics)
+			err = h.proxyBuffered(w, response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, diagnostics, &conversion)
 		}
 		if errors.Is(err, errStreamFailedAfterContent) {
 			h.candidateFailed(route.CandidateID, route.CandidateRevision)
@@ -707,7 +708,7 @@ func (h *Handler) completeCancelled(w http.ResponseWriter, stream *streamRespons
 	h.completeRequest(result)
 }
 
-func (h *Handler) proxyBuffered(w http.ResponseWriter, response *http.Response, upstreamProtocol, inboundProtocol, virtualModel, requestID string, attemptID int64, started, attemptStarted time.Time, diagnostics *store.AttemptDiagnostics) error {
+func (h *Handler) proxyBuffered(w http.ResponseWriter, response *http.Response, upstreamProtocol, inboundProtocol, virtualModel, requestID string, attemptID int64, started, attemptStarted time.Time, diagnostics *store.AttemptDiagnostics, conversion *protocol.Conversion) error {
 	h.activity.setStage(requestID, liveReceiving)
 	defer response.Body.Close()
 	var body io.Reader = response.Body
@@ -724,7 +725,7 @@ func (h *Handler) proxyBuffered(w http.ResponseWriter, response *http.Response, 
 	if upstreamProtocol == inboundProtocol {
 		clientBody, err = rewriteModel(rawBody, virtualModel)
 	} else {
-		clientBody, err = protocol.ConvertResponse(rawBody, upstreamProtocol, inboundProtocol, virtualModel)
+		clientBody, err = conversion.Response(rawBody, upstreamProtocol, inboundProtocol, virtualModel)
 	}
 	if err != nil {
 		h.completeAttempt(requestID, store.AttemptResult{ID: attemptID, Diagnostics: diagnostics, Status: "failed", ResponseStatus: response.StatusCode, ResponseHeaders: marshalHeaders(response.Header), ResponseBody: rawBody, TotalMS: time.Since(attemptStarted).Milliseconds(), ErrorMessage: err.Error(), CompletedAt: time.Now().UTC()}, err)
@@ -1254,7 +1255,7 @@ func protocolFromPath(path string) string {
 	return protocolChat
 }
 
-func prepareGenericRequest(body []byte, meta requestMetadata, source string, route store.ResolvedRoute) ([]byte, []string, error) {
+func prepareGenericRequest(body []byte, meta requestMetadata, source string, route store.ResolvedRoute, conversion *protocol.Conversion) ([]byte, []string, error) {
 	for field, value := range meta.outputLimits {
 		var n int
 		if err := json.Unmarshal(value, &n); err != nil || n <= 0 || n > route.MaxOutputTokens {
@@ -1262,7 +1263,7 @@ func prepareGenericRequest(body []byte, meta requestMetadata, source string, rou
 		}
 	}
 	if source != route.UpstreamProtocol {
-		return protocol.ConvertRequestWithIgnored(body, source, route.UpstreamProtocol, route.UpstreamModel, route.DefaultMaxOutputTokens)
+		return conversion.Request(body, source, route.UpstreamProtocol, route.UpstreamModel, route.DefaultMaxOutputTokens)
 	}
 	if source == protocol.Messages && len(meta.outputLimits) == 0 {
 		var raw map[string]json.RawMessage
