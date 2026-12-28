@@ -135,6 +135,12 @@ func validateConversionInput(body []byte, source, target string, ignored *[]stri
 					return fmt.Errorf("%s: %w", path, err)
 				}
 				switch header.Type {
+				case "custom_tool_call", "custom_tool_call_output", "shell_call", "shell_call_output", "apply_patch_call", "apply_patch_call_output":
+					if target == Antigravity {
+						return fmt.Errorf("%s.type: Antigravity 不支持特殊工具历史", path)
+					}
+					seenContent = true
+					continue // 由 decodeSpecialHistory 逐类型校验。
 				case "reasoning":
 					if target == Antigravity {
 						return fmt.Errorf("%s.type: Antigravity 不支持推理历史", path)
@@ -147,7 +153,7 @@ func validateConversionInput(body []byte, source, target string, ignored *[]stri
 				case "function_call":
 					allowed = "type id call_id name arguments status"
 				case "function_call_output":
-					allowed = "type id call_id output"
+					allowed = "type id call_id output status"
 				default:
 					allowed += " type id status"
 				}
@@ -210,6 +216,22 @@ func validateConversionInput(body []byte, source, target string, ignored *[]stri
 		for i, raw := range tools {
 			path := fmt.Sprintf("$.tools[%d]", i)
 			allowed := "type name description parameters strict"
+			if source == Responses {
+				var header struct {
+					Type string `json:"type"`
+				}
+				if err := json.Unmarshal(raw, &header); err != nil {
+					return fmt.Errorf("%s: %w", path, err)
+				}
+				switch header.Type {
+				case "custom":
+					allowed = "type name description format"
+				case "shell":
+					allowed = "type environment"
+				case "apply_patch":
+					allowed = "type"
+				}
+			}
 			if source == Chat {
 				allowed = "type function"
 			}
@@ -267,7 +289,14 @@ func validateConversionInput(body []byte, source, target string, ignored *[]stri
 			}
 		}
 		kind := fieldString(object["type"])
-		if source == Messages {
+		if source == Responses && (kind == "custom" || kind == "shell" || kind == "apply_patch") {
+			if target == Antigravity {
+				return fmt.Errorf("$.tool_choice.type: Antigravity 不支持特殊工具")
+			}
+			if kind == "custom" && fieldString(object["name"]) == "" || kind != "custom" && fieldPresent(object["name"]) {
+				return fmt.Errorf("$.tool_choice.name: 特殊工具名称无效")
+			}
+		} else if source == Messages {
 			if target == Antigravity && fieldPresent(object["disable_parallel_tool_use"]) && string(object["disable_parallel_tool_use"]) != "false" {
 				return fmt.Errorf("$.tool_choice.disable_parallel_tool_use: Antigravity 无法保证禁止并行工具调用")
 			}

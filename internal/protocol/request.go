@@ -229,6 +229,12 @@ func decodeResponsesRequest(body []byte) (Request, error) {
 			_ = json.Unmarshal(item["role"], &role)
 			path := fmt.Sprintf("input[%d]", index)
 			switch itemType {
+			case "custom_tool_call", "custom_tool_call_output", "shell_call", "shell_call_output", "apply_patch_call", "apply_patch_call_output":
+				role, block, err := decodeSpecialHistory(item, "$."+path)
+				if err != nil {
+					return Request{}, err
+				}
+				appendBlock(&request.Messages, role, block)
 			case "reasoning":
 				blocks, err := plainReasoning(item, "$."+path)
 				if err != nil {
@@ -299,6 +305,24 @@ func decodeResponsesRequest(body []byte) (Request, error) {
 		return Request{}, err
 	}
 	request.ToolChoice = decodeResponsesToolChoice(source.ToolChoice)
+	if request.ToolChoice.Mode == "tool" {
+		var choice struct {
+			Type string `json:"type"`
+		}
+		if err := json.Unmarshal(source.ToolChoice, &choice); err != nil {
+			return Request{}, err
+		}
+		matched := false
+		for _, tool := range request.Tools {
+			if tool.Name == request.ToolChoice.Name && tool.Kind == choice.Type {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return Request{}, fmt.Errorf("$.tool_choice: 未找到对应类型与名称的工具")
+		}
+	}
 	return request, nil
 }
 

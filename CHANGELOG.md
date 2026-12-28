@@ -8,6 +8,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- Convert Responses text custom tools, local shell and patch definitions, choices and history into Chat and Messages client tools.
 - Carry plain assistant reasoning across protocols and accept completed Responses output in subsequent requests.
 - View reported usage, remaining limits and reset times on OAuth accounts and API keys.
 - New instances open a setup checklist with links to access keys, provider credentials and model routes.

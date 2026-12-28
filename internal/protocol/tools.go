@@ -39,7 +39,8 @@ func decodeResponsesTools(raw json.RawMessage, destination *[]Tool) error {
 	if err := json.Unmarshal(raw, &tools); err != nil {
 		return err
 	}
-	for _, source := range tools {
+	seen := map[string]bool{}
+	for index, source := range tools {
 		var kind, name, description string
 		var strict *bool
 		_ = json.Unmarshal(source["type"], &kind)
@@ -50,15 +51,27 @@ func decodeResponsesTools(raw json.RawMessage, destination *[]Tool) error {
 		switch kind {
 		case "function":
 		case "custom":
-			if len(parameters) == 0 {
-				parameters = json.RawMessage(`{"type":"object","properties":{"input":{"type":"string"}},"required":["input"]}`)
+			if err := validateToolOption(source["format"], fmt.Sprintf("$.tools[%d].format", index), "text"); err != nil {
+				return err
 			}
+			parameters = json.RawMessage(customSchema)
 		case "shell", "apply_patch":
 			name = kind
-			parameters = json.RawMessage(`{"type":"object","additionalProperties":true}`)
+			if kind == "shell" {
+				if err := validateToolOption(source["environment"], fmt.Sprintf("$.tools[%d].environment", index), "local"); err != nil {
+					return err
+				}
+				parameters = json.RawMessage(shellSchema)
+			} else {
+				parameters = json.RawMessage(patchSchema)
+			}
 		default:
 			return fmt.Errorf("unsupported hosted Responses tool type %q", kind)
 		}
+		if name == "" || seen[name] {
+			return fmt.Errorf("$.tools[%d].name: 工具名称为空或重复", index)
+		}
+		seen[name] = true
 		*destination = append(*destination, Tool{Kind: kind, Name: name, Description: description, Parameters: parameters, Strict: strict})
 	}
 	return nil
@@ -118,7 +131,10 @@ func decodeResponsesToolChoice(raw json.RawMessage) ToolChoice {
 		Type string `json:"type"`
 		Name string `json:"name"`
 	}
-	if json.Unmarshal(raw, &choice) == nil && choice.Name != "" {
+	if json.Unmarshal(raw, &choice) == nil && (choice.Type == "shell" || choice.Type == "apply_patch") {
+		return ToolChoice{Mode: "tool", Name: choice.Type}
+	}
+	if choice.Name != "" {
 		return ToolChoice{Mode: "tool", Name: choice.Name}
 	}
 	return ToolChoice{}
