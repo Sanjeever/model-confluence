@@ -1,4 +1,6 @@
 {
+  "catalogCount": "{{amount}} models found",
+  "error_catalog_data_missing": "Missing data array in the model catalog",
   "compatibilityChecks": "Compatibility checks",
   "candidateToTest": "Candidate to test",
   "useVirtualModelRouting": "Use virtual model routing",

@@ -35,7 +35,7 @@ type Handler struct {
 
 type upstreamTester interface {
 	TestModel(context.Context, string, string) (int, []byte, string)
-	ListProviderModels(context.Context, int64) ([]string, error)
+	ListProviderModels(context.Context, int64) (*gateway.ModelCatalog, error)
 }
 
 func NewHandler(store *store.Store, clientIP *httpx.ClientIPResolver, tester upstreamTester) *Handler {
@@ -506,7 +506,7 @@ func (h *Handler) providerModels(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"models": models})
+	httpx.WriteJSON(w, http.StatusOK, models)
 }
 
 func (h *Handler) createProvider(w http.ResponseWriter, r *http.Request) {

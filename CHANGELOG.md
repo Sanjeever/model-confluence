@@ -6,6 +6,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Added
+
+- Model lookup checks distinct protocol directories and reports partial failures.
+
 ## [1.11.2] - 2026-12-18
 
 [Release notes](docs/releases/1.11.2.md)

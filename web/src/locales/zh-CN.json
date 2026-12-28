@@ -1,4 +1,6 @@
 {
+  "catalogCount": "发现 {{amount}} 个模型",
+  "error_catalog_data_missing": "模型目录缺少 data 数组",
   "compatibilityChecks": "兼容性验证",
   "candidateToTest": "测试候选",
   "useVirtualModelRouting": "按虚拟模型路由",

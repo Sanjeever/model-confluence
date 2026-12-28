@@ -120,10 +120,8 @@ var (
 
 const maxModelsBodyBytes = 8 << 20
 
-var modelsEndpointSuffixes = []string{"/chat/completions", "/responses", "/messages"}
-
 // ListProviderModels 获取供配置候选时参考的目录，模型调用权限由上游在生成时校验。
-func (h *Handler) ListProviderModels(ctx context.Context, providerID int64) ([]string, error) {
+func (h *Handler) ListProviderModels(ctx context.Context, providerID int64) (*ModelCatalog, error) {
 	provider, err := h.store.ProviderByID(providerID)
 	if err != nil {
 		return nil, err
@@ -132,12 +130,13 @@ func (h *Handler) ListProviderModels(ctx context.Context, providerID int64) ([]s
 		return nil, ErrProviderModelsUnsupported
 	}
 	if provider.Kind == store.ProviderAntigravityOAuth {
-		return h.antigravityModels(ctx, provider)
+		models, err := h.antigravityModels(ctx, provider)
+		return &ModelCatalog{Models: models}, err
 	}
-	endpoint, fromMessages := providerModelsEndpoint(provider)
-	if endpoint == "" {
-		return nil, ErrProviderNoEndpoint
-	}
+	return h.ProbeCatalog(ctx, provider)
+}
+
+func (h *Handler) readDirectory(ctx context.Context, endpoint string, fromMessages bool, provider store.Provider) ([]string, error) {
 	var lastErr error
 	for _, key := range provider.Keys {
 		if !store.KeyAvailable(key) {
@@ -158,20 +157,6 @@ func (h *Handler) ListProviderModels(ctx context.Context, providerID int64) ([]s
 	return nil, ErrProviderNoKey
 }
 
-func providerModelsEndpoint(provider store.Provider) (endpoint string, fromMessages bool) {
-	for _, name := range []string{protocolChat, protocolResponses, protocolMessages} {
-		endpoint := provider.Endpoints[name]
-		if endpoint == "" {
-			continue
-		}
-		for _, suffix := range modelsEndpointSuffixes {
-			endpoint = strings.TrimSuffix(endpoint, suffix)
-		}
-		return endpoint + "/models", name == protocolMessages
-	}
-	return "", false
-}
-
 func (h *Handler) fetchProviderModels(ctx context.Context, endpoint string, fromMessages bool, provider store.Provider, key store.UpstreamKey) ([]string, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
@@ -184,7 +169,12 @@ func (h *Handler) fetchProviderModels(ctx context.Context, endpoint string, from
 		request.URL.RawQuery = query.Encode()
 	}
 	applyProviderHeaders(request.Header, provider, key.Secret)
-	response, err := h.client.Do(request)
+	if fromMessages && request.Header.Get("anthropic-version") == "" {
+		request.Header.Set("anthropic-version", "2023-06-01")
+	}
+	client := *h.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, apperr.Wrap("upstream_request", fmt.Errorf("请求上游失败: %w", err), map[string]string{"detail": err.Error()})
 	}
@@ -207,6 +197,9 @@ func (h *Handler) fetchProviderModels(ctx context.Context, endpoint string, from
 	}
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return nil, apperr.Wrap("catalog_response", fmt.Errorf("模型列表响应不是有效 JSON: %w", err), map[string]string{"detail": err.Error()})
+	}
+	if payload.Data == nil {
+		return nil, apperr.New("catalog_data_missing", "模型目录缺少 data 数组")
 	}
 	models := make([]string, 0, len(payload.Data))
 	for _, item := range payload.Data {

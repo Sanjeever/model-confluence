@@ -26,6 +26,7 @@ import {
 } from '../api'
 import { ErrorNotice, Loading, PageHeader } from '../components/console'
 import { protocolName } from '../components/Status'
+import { CatalogResults, type ModelCatalog } from '../components/CatalogResults'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -532,7 +533,7 @@ function UpstreamModelField({
   const models = useQuery({
     queryKey: ['provider-models', provider?.id],
     queryFn: () =>
-      api<{ models: string[] }>(`/api/admin/providers/${provider?.id}/models`),
+      api<ModelCatalog>(`/api/admin/providers/${provider?.id}/models`),
     enabled: false,
     staleTime: Infinity,
     retry: false,
@@ -574,6 +575,9 @@ function UpstreamModelField({
         </datalist>
       )}
       <ErrorNotice error={models.error} />
+      {models.data && !models.isError && (
+        <CatalogResults catalog={models.data} />
+      )}
     </>
   )
 }
