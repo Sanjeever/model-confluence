@@ -11,7 +11,13 @@ type Observation = {
   observed_at: string
   headers: Record<string, string[]>
 }
-export default function UpstreamLimits({ keyID }: { keyID: number }) {
+export default function UpstreamLimits({
+  keyID,
+  showTitle = true,
+}: {
+  keyID: number
+  showTitle?: boolean
+}) {
   const { t } = useTranslation()
 
   const limits = useQuery({
@@ -19,10 +25,13 @@ export default function UpstreamLimits({ keyID }: { keyID: number }) {
     queryFn: () =>
       api<Observation[]>(`/api/admin/upstream-keys/${keyID}/limits`),
     refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   })
   return (
     <div className="space-y-3 border-t pt-3">
-      <h3 className="text-xs font-medium">{t('upstreamLimitsAndQuotas')}</h3>
+      {showTitle && (
+        <h3 className="text-xs font-medium">{t('upstreamLimitsAndQuotas')}</h3>
+      )}
       <ErrorNotice error={limits.error} />
       {limits.isPending ? (
         <p className="text-xs text-muted-foreground">{t('reading')}</p>
@@ -40,7 +49,8 @@ export default function UpstreamLimits({ keyID }: { keyID: number }) {
             </div>
             {quotaWindows(o.headers, o.observed_at).map((window) => {
               const expired =
-                window.reset !== undefined && window.reset <= Date.now()
+                window.reset !== undefined &&
+                window.reset <= limits.dataUpdatedAt
               const label = window.minutes
                 ? t('quotaMinutes', { amount: window.minutes })
                 : t(window.label)

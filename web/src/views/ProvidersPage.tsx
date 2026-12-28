@@ -303,7 +303,7 @@ function KeyLimits({ id }: { id: number }) {
       <summary className="cursor-pointer text-xs text-muted-foreground">
         {t('upstreamLimitsAndQuotas')}
       </summary>
-      {open && <UpstreamLimits keyID={id} />}
+      {open && <UpstreamLimits keyID={id} showTitle={false} />}
     </details>
   )
 }

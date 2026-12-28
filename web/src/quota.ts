@@ -58,8 +58,8 @@ export function quotaWindows(
             ? 'x-ratelimit-' + name + '-' + kind
             : 'anthropic-ratelimit-' + kind + '-' + name,
         )
-      const limit = number(field('limit')),
-        remaining = number(field('remaining'))
+      const limit = number(field('limit'))
+      const remaining = number(field('remaining'))
       if (!limit || remaining === undefined || remaining > limit) continue
       windows.push({
         label,
