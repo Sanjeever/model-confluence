@@ -31,6 +31,7 @@ export default function OAuthAccounts({ provider }: { provider: Provider }) {
   async function refresh() {
     await Promise.all([
       client.invalidateQueries({ queryKey: ['providers'] }),
+      client.invalidateQueries({ queryKey: ['setup'] }),
       client.invalidateQueries({ queryKey: ['health'] }),
     ])
   }

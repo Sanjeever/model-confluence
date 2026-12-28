@@ -66,6 +66,7 @@ export default function AccessKeysPage() {
   })
   function refresh() {
     client.invalidateQueries({ queryKey: ['access-keys'] })
+    client.invalidateQueries({ queryKey: ['setup'] })
     client.invalidateQueries({ queryKey: ['access-key-options'] })
   }
   const save = useMutation({

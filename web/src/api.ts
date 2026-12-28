@@ -84,6 +84,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export type Overview = {
+  has_access: boolean
+  has_provider: boolean
+  has_route: boolean
   access_keys: number
   providers: number
   virtual_models: number

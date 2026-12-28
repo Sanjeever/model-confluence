@@ -25,6 +25,7 @@ import ProviderEditorPage from './views/ProviderEditorPage'
 import ModelsPage from './views/ModelsPage'
 import ModelEditorPage from './views/ModelEditorPage'
 import ConnectPage from './views/ConnectPage'
+import { SetupLanding } from './components/Setup'
 
 const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }])
 
@@ -59,8 +60,7 @@ function AppRoutes() {
     const result = await session.refetch()
     if (!result.isError) {
       const destination =
-        (location.state as { returnTo?: string } | null)?.returnTo ??
-        '/performance'
+        (location.state as { returnTo?: string } | null)?.returnTo ?? '/'
       navigate(destination, { replace: true })
     }
   }
@@ -83,7 +83,7 @@ function AppRoutes() {
           ) : unauthenticated ? (
             <LoginPage onAuthenticated={authenticated} />
           ) : (
-            <Navigate to="/performance" replace />
+            <Navigate to="/" replace />
           )
         }
       />
@@ -96,7 +96,7 @@ function AppRoutes() {
         }
       >
         <Route element={<ConsoleLayout onSignedOut={signOut} />}>
-          <Route index element={<Navigate to="/performance" replace />} />
+          <Route index element={<SetupLanding />} />
           <Route path="performance" element={<PerformancePage />} />
           <Route path="connect" element={<ConnectPage />} />
           <Route path="live-routing" element={<LiveRoutingPage />} />

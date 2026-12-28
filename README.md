@@ -31,7 +31,7 @@ $env:MODEL_CONFLUENCE_ADMIN_PASSWORD = "replace-with-your-password"
 ./model-confluence.exe --listen 127.0.0.1:8080 --data-dir ./data
 ```
 
-Open <http://localhost:8080>, sign in and create an access key, provider and virtual model. Choose English or Simplified Chinese at sign-in or in the administrator menu. The initial password setting does not overwrite an existing password.
+Open <http://localhost:8080> and follow **Client setup** to create an access key, provider and virtual model. Choose a client to generate configuration and test the route. Choose English or Simplified Chinese at sign-in or in the administrator menu. The initial password setting does not overwrite an existing password.
 
 **Protect the data directory.** Authorized model traffic can include plaintext credentials and full payloads. Never share one database across instances. Use an HTTPS reverse proxy for remote administration. See [operations](docs/operations.md) for Docker, flags, API examples, upgrades and password recovery.
 

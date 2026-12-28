@@ -141,7 +141,13 @@ function BatchForm({
       }
     } finally {
       setBusy(false)
-      for (const key of ['models', 'model-names', 'health', 'connection'])
+      for (const key of [
+        'models',
+        'model-names',
+        'health',
+        'connection',
+        'setup',
+      ])
         client.invalidateQueries({ queryKey: [key] })
     }
   }

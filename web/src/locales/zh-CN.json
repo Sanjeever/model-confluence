@@ -1,4 +1,7 @@
 {
+  "firstSetup": "首次配置",
+  "setupProvider": "供应商与凭据",
+  "checkAndConnect": "验证并接入",
   "gatewayAddress": "网关地址",
   "chooseOption": "请选择",
   "chooseConnection": "选择虚拟模型和有效的访问密钥后生成配置。",

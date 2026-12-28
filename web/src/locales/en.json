@@ -1,4 +1,7 @@
 {
+  "firstSetup": "Getting started",
+  "setupProvider": "Provider credentials",
+  "checkAndConnect": "Test and connect",
   "gatewayAddress": "Gateway URL",
   "chooseOption": "Select…",
   "chooseConnection": "Choose a virtual model and a valid access key to generate configuration.",

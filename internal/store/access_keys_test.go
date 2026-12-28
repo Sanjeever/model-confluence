@@ -19,6 +19,9 @@ func TestActiveAccessKeyForClientSetup(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.ActiveAccessKey(key.ID)
+	if state, err := s.Overview(); err != nil || !state.HasAccess || state.HasProvider || state.HasRoute {
+		t.Fatalf("setup: %+v %v", state, err)
+	}
 	if err != nil || got.Secret == "" || got.Secret != key.Secret || got.LastUsedAt != nil {
 		t.Fatalf("active lookup: %v", err)
 	}
@@ -33,6 +36,9 @@ func TestActiveAccessKeyForClientSetup(t *testing.T) {
 		}
 		if _, err := s.ActiveAccessKey(key.ID); !errors.Is(err, sql.ErrNoRows) {
 			t.Fatalf("inactive lookup: %v", err)
+		}
+		if state, err := s.Overview(); err != nil || state.HasAccess {
+			t.Fatalf("inactive setup: %+v %v", state, err)
 		}
 	}
 }

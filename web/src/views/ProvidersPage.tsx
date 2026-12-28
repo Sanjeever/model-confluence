@@ -53,6 +53,7 @@ export default function ProvidersPage() {
   })
   function refresh() {
     client.invalidateQueries({ queryKey: ['providers'] })
+    client.invalidateQueries({ queryKey: ['setup'] })
     client.invalidateQueries({ queryKey: ['provider-options'] })
     client.invalidateQueries({ queryKey: ['health'] })
   }

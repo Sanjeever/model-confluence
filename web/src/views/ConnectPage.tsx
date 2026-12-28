@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SetupSteps } from '../components/Setup'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -72,6 +73,7 @@ export default function ConnectPage() {
           {t('requestLog')}
         </Link>
       </PageHeader>
+      <SetupSteps />
       <section className="editor-section">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
           <div className="field sm:col-span-2 lg:col-span-1">

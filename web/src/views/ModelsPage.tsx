@@ -78,6 +78,7 @@ export default function ModelsPage() {
   })
   function refresh() {
     client.invalidateQueries({ queryKey: ['models'] })
+    client.invalidateQueries({ queryKey: ['setup'] })
     client.invalidateQueries({ queryKey: ['model-names'] })
     client.invalidateQueries({ queryKey: ['health'] })
   }

@@ -3,7 +3,8 @@ import { preferredLanguage, setLanguage, type Language } from '@/i18n'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { SetupSteps } from '../components/Setup'
 import {
   Activity,
   ArrowRightLeft,
@@ -113,6 +114,7 @@ export default function ConsoleLayout({
   const { t } = useTranslation()
 
   const [mobileOpen, setMobileOpen] = useState(false)
+  const location = useLocation()
   const [passwordOpen, setPasswordOpen] = useState(false)
   const { mode, setMode } = useTheme()
   const form = useForm<PasswordForm>()
@@ -274,6 +276,9 @@ export default function ConsoleLayout({
           id="main-content"
           className="min-w-0 flex-1 p-4 sm:p-6 lg:overflow-y-auto"
         >
+          {['/access-keys', '/providers', '/models'].includes(
+            location.pathname,
+          ) && <SetupSteps key={location.pathname} />}
           <Outlet />
         </main>
       </div>
