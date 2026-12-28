@@ -52,6 +52,11 @@ func (s *Store) ListAccessKeyOptions() ([]AccessKeyOption, error) {
 	return options, rows.Err()
 }
 
+// ActiveAccessKey 读取管理员选中的有效密钥，不计为客户端调用。
+func (s *Store) ActiveAccessKey(id int64) (AccessKey, error) {
+	return scanAccessKey(s.db.QueryRow(`SELECT id, name, secret, enabled, expires_at, last_used_at, created_at FROM access_keys WHERE id = ? AND enabled = 1 AND archived_at IS NULL AND (expires_at IS NULL OR expires_at > ?)`, id, formatTime(time.Now())))
+}
+
 func (s *Store) ListAccessKeys() ([]AccessKey, error) {
 	rows, err := s.db.Query(`SELECT id, name, secret, enabled, expires_at, last_used_at, created_at FROM access_keys WHERE archived_at IS NULL ORDER BY id DESC`)
 	if err != nil {

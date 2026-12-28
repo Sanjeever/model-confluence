@@ -75,6 +75,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/admin/requests/{id}", h.requireSession(http.HandlerFunc(h.requestDetail)))
 	mux.Handle("GET /api/admin/access-keys", h.requireSession(http.HandlerFunc(h.listAccessKeys)))
 	mux.Handle("GET /api/admin/access-key-options", h.requireSession(http.HandlerFunc(h.listAccessKeyOptions)))
+	mux.Handle("GET /api/admin/access-keys/{id}", h.requireSession(http.HandlerFunc(h.activeAccessKey)))
 	mux.Handle("POST /api/admin/access-keys", h.requireSession(h.requireCSRF(http.HandlerFunc(h.createAccessKey))))
 	mux.Handle("PATCH /api/admin/access-keys/{id}", h.requireSession(h.requireCSRF(http.HandlerFunc(h.updateAccessKey))))
 	mux.Handle("PUT /api/admin/access-keys/{id}", h.requireSession(h.requireCSRF(http.HandlerFunc(h.editAccessKey))))
@@ -346,6 +347,21 @@ func (h *Handler) listAccessKeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, keys)
+}
+
+func (h *Handler) activeAccessKey(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		httpx.WriteJSON(w, 400, map[string]string{"error_code": "access_key_not_found", "error": "访问密钥不存在"})
+		return
+	}
+	key, err := h.store.ActiveAccessKey(id)
+	if err != nil {
+		writeStoreError(w, err, "inactive_access_key", "访问密钥已失效")
+		return
+	}
+	httpx.WriteJSON(w, 200, key)
 }
 
 func (h *Handler) listAccessKeyOptions(w http.ResponseWriter, _ *http.Request) {

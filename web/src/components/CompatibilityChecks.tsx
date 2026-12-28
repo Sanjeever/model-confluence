@@ -26,14 +26,16 @@ type Check = ErrorPayload & {
 
 export default function CompatibilityChecks({
   model,
+  initialProtocol = 'chat_completions',
 }: {
   model: VirtualModel
+  initialProtocol?: string
 }) {
   const { t } = useTranslation()
 
   const client = useQueryClient()
   const [candidate, setCandidate] = useState('0')
-  const [protocol, setProtocol] = useState('chat_completions')
+  const [protocol, setProtocol] = useState(initialProtocol)
   const [upstream, setUpstream] = useState('')
   const [scenario, setScenario] = useState('text')
   const [stream, setStream] = useState(false)

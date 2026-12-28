@@ -17,6 +17,7 @@ import {
   Moon,
   Monitor,
   Network,
+  Plug,
   Server,
   Settings2,
   Sun,
@@ -85,6 +86,7 @@ const navigation = [
     },
   ],
   [
+    { path: '/connect', label: 'connectClients', icon: Plug },
     {
       path: '/providers',
       label: 'providers',

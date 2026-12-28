@@ -1,4 +1,13 @@
 {
+  "gatewayAddress": "Gateway URL",
+  "chooseOption": "Select…",
+  "chooseConnection": "Choose a virtual model and a valid access key to generate configuration.",
+  "instanceChecks": "Check this instance’s routes",
+  "environmentExport": "Environment · sh",
+  "copyWithKey": "Copy with real key",
+  "snippetHelp": "Merge file snippets with your settings. Keep keys out of shared files and shell history.",
+  "error_inactive_access_key": "This access key has expired or is no longer active.",
+  "connectClients": "Client setup",
   "fromCatalog": "Create from catalog",
   "batchHint": "Each selected model gets its own route with the editor defaults. Verify streaming and tool support after creation.",
   "modelPrefix": "Virtual model prefix",

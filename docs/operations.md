@@ -113,6 +113,8 @@ For quick setup, enter a base URL or generation URL, fill in endpoints, review t
 
 In **Model routes → Create from catalog**, choose a provider and one configured upstream protocol, fetch the directory, then select models. Review names and the optional prefix. Each selection creates one independent route using the editor defaults. Successful rows remain saved if another fails. Correct failed names and retry. Test actual capabilities after creation.
 
+In **Client setup**, choose an enabled model and access key. Check the public gateway URL, including any reverse proxy prefix. Run the environment export in a POSIX shell before using snippets that reference it. Merge file snippets with existing configuration. The Claude Code settings and dotenv examples contain the access key when copied. Keep secrets out of shared files and shell history. Route previews and compatibility checks run on this instance, independently of the example URL and access key.
+
 ### Model API examples
 
 Replace the sample access key and virtual model with your own. On macOS or Linux run the following commands.

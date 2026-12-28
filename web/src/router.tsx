@@ -24,6 +24,7 @@ import ProvidersPage from './views/ProvidersPage'
 import ProviderEditorPage from './views/ProviderEditorPage'
 import ModelsPage from './views/ModelsPage'
 import ModelEditorPage from './views/ModelEditorPage'
+import ConnectPage from './views/ConnectPage'
 
 const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }])
 
@@ -97,6 +98,7 @@ function AppRoutes() {
         <Route element={<ConsoleLayout onSignedOut={signOut} />}>
           <Route index element={<Navigate to="/performance" replace />} />
           <Route path="performance" element={<PerformancePage />} />
+          <Route path="connect" element={<ConnectPage />} />
           <Route path="live-routing" element={<LiveRoutingPage />} />
           <Route path="requests" element={<OverviewPage />} />
           <Route path="requests/:detailID" element={<OverviewPage />} />

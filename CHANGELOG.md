@@ -8,6 +8,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- Client setup generates Codex, Claude Code, OpenCode, Pi, SDK, cURL and environment examples for a selected virtual model and access key.
 - Create multiple virtual models from a provider directory with editable names.
 - Fill provider endpoints from a URL and probe the catalogs before saving.
 - Model lookup checks distinct protocol directories and reports partial failures.

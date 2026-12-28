@@ -1,4 +1,13 @@
 {
+  "gatewayAddress": "网关地址",
+  "chooseOption": "请选择",
+  "chooseConnection": "选择虚拟模型和有效的访问密钥后生成配置。",
+  "instanceChecks": "验证当前实例的路由",
+  "environmentExport": "环境变量 · sh",
+  "copyWithKey": "复制含真实密钥的内容",
+  "snippetHelp": "文件片段请合并到已有配置。避免将密钥保存在共享文件或命令历史中。",
+  "error_inactive_access_key": "访问密钥已过期或停用。",
+  "connectClients": "客户端接入",
   "fromCatalog": "从目录创建",
   "batchHint": "每个勾选的模型按编辑器默认值创建独立路由。创建后请验证流式和工具能力。",
   "modelPrefix": "虚拟模型名前缀",

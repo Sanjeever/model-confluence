@@ -62,10 +62,16 @@ export function RouteDecisions({ decisions }: { decisions: RouteDecision[] }) {
   )
 }
 
-export default function RouteDiagnostics({ model }: { model: string }) {
+export default function RouteDiagnostics({
+  model,
+  initialProtocol = 'chat_completions',
+}: {
+  model: string
+  initialProtocol?: string
+}) {
   const { t } = useTranslation()
 
-  const [protocol, setProtocol] = useState('chat_completions')
+  const [protocol, setProtocol] = useState(initialProtocol)
   const [flags, setFlags] = useState({
     stream: false,
     tools: false,
