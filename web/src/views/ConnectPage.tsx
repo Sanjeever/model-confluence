@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { SetupSteps } from '../components/Setup'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   api,
   type LiveRoutingCatalogNode,
@@ -36,7 +36,8 @@ export default function ConnectPage() {
   const { t } = useTranslation()
   const [address, setAddress] = useState(window.location.origin)
   const [keyID, setKeyID] = useState(0)
-  const [modelID, setModelID] = useState(0)
+  const [params, setParams] = useSearchParams()
+  const modelID = Number(params.get('model_id'))
   const [client, setClient] = useState<Client>('Codex')
   const [curl, setCurl] = useState<Wire>('chat_completions')
   const catalog = useQuery({
@@ -63,6 +64,11 @@ export default function ConnectPage() {
   const root = gatewayRoot(address)
   const secret = selected && !access.error ? access.data?.secret : undefined
   const wire = client === 'cURL' ? curl : clientProtocol(client)
+  const baseURL = root && (wire === 'messages' ? root : root + '/v1')
+  function chooseClient(value: string) {
+    const next = clients.find((c) => c === value)
+    if (next) setClient(next)
+  }
   if (catalog.isPending) return <Loading />
   if (catalog.error)
     return <ErrorNotice error={catalog.error} retry={() => catalog.refetch()} />
@@ -102,44 +108,69 @@ export default function ConnectPage() {
               label: 'virtualModel',
               items: models,
               value: model?.id,
-              set: setModelID,
+              set: (id: number) =>
+                setParams({ model_id: String(id) }, { replace: true }),
               path: '/models',
             },
           ].map((field) => (
             <div key={field.id} className="field min-w-0">
-              <Label htmlFor={field.id}>
-                <Link className="text-link" to={field.path}>
-                  {t(field.label)}
-                </Link>
-              </Label>
-              <NativeSelect
-                id={field.id}
-                className="w-full"
-                value={field.value ?? 0}
-                onChange={(e) => field.set(Number(e.target.value))}
-              >
-                <option value={0} disabled>
-                  {t('chooseOption')}
-                </option>
-                {field.items.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
+              <Label htmlFor={field.id}>{t(field.label)}</Label>
+              <div className="flex items-center gap-1">
+                <NativeSelect
+                  id={field.id}
+                  className="min-w-0 flex-1"
+                  value={field.value ?? 0}
+                  onChange={(e) => field.set(Number(e.target.value))}
+                >
+                  <option value={0} disabled>
+                    {t('chooseOption')}
                   </option>
-                ))}
-              </NativeSelect>
+                  {field.items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+                {field.id === 'key' && selected && secret && (
+                  <CopyButton
+                    label={t('copyKeyForName', { name: selected.name })}
+                    value={secret}
+                  />
+                )}
+              </div>
+              {!field.items.length && (
+                <Link className="text-link text-xs" to={field.path}>
+                  {t(
+                    field.id === 'key' ? 'createAccessKey' : 'addVirtualModel',
+                  )}
+                </Link>
+              )}
             </div>
           ))}
         </div>
         <ErrorNotice error={access.error ?? detail.error} />
+        {baseURL && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>Base URL · {protocolName(wire)}</span>
+            <code className="break-all">{baseURL}</code>
+            <CopyButton label={t('copyBaseURL')} value={baseURL} />
+          </div>
+        )}
       </section>
-      <Tabs
-        value={client}
-        onValueChange={(value) => {
-          const next = clients.find((c) => c === value)
-          if (next) setClient(next)
-        }}
-      >
-        <div className="overflow-x-auto pb-2">
+      <Tabs value={client} onValueChange={chooseClient}>
+        <div className="sm:hidden">
+          <NativeSelect
+            className="w-full"
+            aria-label={t('connectClients')}
+            value={client}
+            onChange={(e) => chooseClient(e.target.value)}
+          >
+            {clients.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="hidden overflow-x-auto pb-2 sm:block">
           <TabsList variant="line" aria-label={t('connectClients')}>
             {clients.map((c) => (
               <TabsTrigger value={c} key={c}>

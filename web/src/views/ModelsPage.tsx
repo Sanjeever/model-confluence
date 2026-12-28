@@ -254,6 +254,14 @@ export default function ModelsPage() {
         expanded={(model) => (
           <div className="divide-y">
             <div className="pb-4">
+              {model.enabled && (
+                <Link
+                  className="text-link mb-3 inline-block text-sm"
+                  to={`/connect?model_id=${model.id}`}
+                >
+                  {t('checkAndConnect')}
+                </Link>
+              )}
               <RouteDiagnostics model={model.name} />
             </div>
             {model.candidates.map((candidate) => (

@@ -176,6 +176,8 @@ Initialize the administrator from a flag or environment variable on an empty dat
 
 ### 12.2 Navigation
 
+An incomplete setup opens Client setup from the root URL. The checklist tracks active access keys, enabled providers with credentials and enabled routes with candidates. These checks do not test upstream availability. Snippets use an explicitly selected key and virtual model. Only the selected key is fetched for this page. The example URL is editable and does not change the instance used by admin tests.
+
 Provide Performance, Live routing, Requests, Usage, Upstream health, Providers, Model routes and Access keys. The account menu manages language, appearance, password and sign-out.
 
 Performance counts requests by creation time, calculates success over finished requests and uses successful samples with measured latency for percentiles. Rows grouped by virtual model show success rate and TTFT and TPS percentiles. Usage groups reported tokens for successful requests by UTC date and final route. Local date filters can span UTC dates. See [analytics tests](../internal/store/analytics_test.go).

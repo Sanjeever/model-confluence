@@ -63,7 +63,9 @@ export function clientExample(
             '-m ' + quote(model),
             '-c ' + quote('model_provider="confluence"'),
             ...entries.map(
-              (e) => '-c ' + quote('model_providers.confluence.' + e),
+              (e) =>
+                '-c ' +
+                quote('model_providers.confluence.' + e.replace(' = ', '=')),
             ),
           ].join(' '),
         },

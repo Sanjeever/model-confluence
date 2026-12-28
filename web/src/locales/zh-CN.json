@@ -1,4 +1,5 @@
 {
+  "copyBaseURL": "复制基础地址",
   "quotaMinutes": "{{amount}} 分钟窗口",
   "quotaUsed": "已用 {{amount}}%",
   "quotaRemaining": "剩余 {{remaining}} / {{limit}}",

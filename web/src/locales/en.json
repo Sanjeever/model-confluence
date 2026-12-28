@@ -1,4 +1,5 @@
 {
+  "copyBaseURL": "Copy Base URL",
   "quotaMinutes": "{{amount}} min window",
   "quotaUsed": "{{amount}}% used",
   "quotaRemaining": "{{remaining}} / {{limit}} remaining",
