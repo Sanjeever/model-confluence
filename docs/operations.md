@@ -115,6 +115,8 @@ In **Model routes → Create from catalog**, choose a provider and one configure
 
 In **Client setup**, choose an enabled model and access key. Check the public gateway URL, including any reverse proxy prefix. Run the environment export in a POSIX shell before using snippets that reference it. Merge file snippets with existing configuration. The Claude Code settings and dotenv examples contain the access key when copied. Keep secrets out of shared files and shell history. Route previews and compatibility checks run on this instance, independently of the example URL and access key.
 
+Expand a provider key or OAuth account to see quota observations by upstream model. Bars show consumption computed from reported percentages or limit and remaining counts. Check the observation time, source request and raw headers. A past reset marks historical data. No private quota endpoint is polled.
+
 ### Model API examples
 
 Replace the sample access key and virtual model with your own. On macOS or Linux run the following commands.

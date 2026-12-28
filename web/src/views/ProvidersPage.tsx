@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import UpstreamLimits from '../components/UpstreamLimits'
+import { useState } from 'react'
 import {
   keepPreviousData,
   useMutation,
@@ -284,10 +286,24 @@ function ProviderDetails({ provider }: { provider: Provider }) {
                   label={t('copyUpstreamKey')}
                 />
               </div>
+              <KeyLimits id={key.id} />
             </div>
           ))}
         </div>
       </section>
     </div>
+  )
+}
+
+function KeyLimits({ id }: { id: number }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-xs text-muted-foreground">
+        {t('upstreamLimitsAndQuotas')}
+      </summary>
+      {open && <UpstreamLimits keyID={id} />}
+    </details>
   )
 }

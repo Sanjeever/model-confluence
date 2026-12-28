@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { ErrorNotice, displayDate } from './console'
+import { quotaWindows } from '../quota'
 
 type Observation = {
   model: string
@@ -37,14 +38,67 @@ export default function UpstreamLimits({ keyID }: { keyID: number }) {
                 {t('sourceRequest')}
               </Link>
             </div>
-            <dl className="grid gap-1">
-              {Object.entries(o.headers).map(([name, value]) => (
-                <div key={name} className="flex flex-wrap gap-x-3">
-                  <dt className="font-mono text-muted-foreground">{name}</dt>
-                  <dd className="break-all font-mono">{value.join(', ')}</dd>
+            {quotaWindows(o.headers, o.observed_at).map((window) => {
+              const expired =
+                window.reset !== undefined && window.reset <= Date.now()
+              const label = window.minutes
+                ? t('quotaMinutes', { amount: window.minutes })
+                : t(window.label)
+              const value =
+                window.remaining === undefined
+                  ? t('quotaUsed', { amount: window.used })
+                  : t('quotaRemaining', {
+                      remaining: window.remaining,
+                      limit: window.limit,
+                    })
+              return (
+                <div key={window.label} className="space-y-1">
+                  <div className="flex flex-wrap justify-between gap-x-3 tabular-nums">
+                    <span>
+                      {label} · {value}
+                    </span>
+                    {window.reset !== undefined && (
+                      <span className="text-muted-foreground">
+                        {t(expired ? 'pastWindow' : 'quotaReset', {
+                          time: displayDate(
+                            new Date(window.reset).toISOString(),
+                          ),
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label={label}
+                    aria-valuetext={value}
+                    aria-valuenow={window.used}
+                    className="h-1.5 overflow-hidden rounded-full bg-muted"
+                  >
+                    <div
+                      className={
+                        expired
+                          ? 'h-full bg-muted-foreground'
+                          : 'h-full bg-primary'
+                      }
+                      style={{ width: window.used + '%' }}
+                    />
+                  </div>
                 </div>
-              ))}
-            </dl>
+              )
+            })}
+            <details>
+              <summary className="cursor-pointer text-muted-foreground">
+                {t('quotaRaw')}
+              </summary>
+              <dl className="mt-2 grid gap-1">
+                {Object.entries(o.headers).map(([name, value]) => (
+                  <div key={name} className="flex flex-wrap gap-x-3">
+                    <dt className="font-mono text-muted-foreground">{name}</dt>
+                    <dd className="break-all font-mono">{value.join(', ')}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
           </div>
         ))
       ) : (
