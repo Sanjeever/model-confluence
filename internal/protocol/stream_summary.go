@@ -45,6 +45,7 @@ func SummarizeStream(body []byte, source string) StreamSummary {
 
 	reader := bufio.NewReader(bytes.NewReader(body))
 	decoder := newStreamDecoder(source)
+	decoder.summary = true
 	builder := streamSummaryBuilder{result: result}
 	eventNumber := 0
 	for {

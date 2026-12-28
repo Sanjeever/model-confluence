@@ -8,6 +8,10 @@ import (
 )
 
 type streamEncoder struct {
+	// 本次请求的特殊工具声明。
+	special map[string]string
+	// 本事件已写出完整且通过校验的特殊工具。
+	emittedSpecial   bool
 	omitChatUsage    bool
 	protocol         string
 	model            string
@@ -35,6 +39,8 @@ type streamEncoder struct {
 }
 
 type encodedTool struct {
+	// 在 output_item.done 和 response.completed 中复用同一对象。
+	specialItem map[string]any
 	key         string
 	callID      string
 	name        string
@@ -319,6 +325,9 @@ func (e *streamEncoder) encodeToolStart(event streamEvent) ([][]byte, error) {
 		encoded, err := encodeSSE("content_block_start", map[string]any{"type": "content_block_start", "index": tool.blockIndex, "content_block": map[string]any{"type": "tool_use", "id": tool.callID, "name": tool.name, "input": map[string]any{}}})
 		return bytesResult(encoded, err)
 	case Responses:
+		if e.special[tool.name] != "" {
+			return nil, nil
+		}
 		encoded, err := e.responsesEvent("response.output_item.added", map[string]any{"output_index": tool.targetIndex, "item": map[string]any{"id": tool.itemID, "type": "function_call", "status": "in_progress", "arguments": "", "call_id": tool.callID, "name": tool.name}})
 		return bytesResult(encoded, err)
 	}
@@ -343,6 +352,9 @@ func (e *streamEncoder) encodeToolDelta(event streamEvent) ([][]byte, error) {
 		encoded, err := encodeSSE("content_block_delta", map[string]any{"type": "content_block_delta", "index": tool.blockIndex, "delta": map[string]any{"type": "input_json_delta", "partial_json": event.Delta}})
 		return bytesResult(encoded, err)
 	case Responses:
+		if e.special[tool.name] != "" {
+			return nil, nil
+		}
 		encoded, err := e.responsesEvent("response.function_call_arguments.delta", map[string]any{"item_id": tool.itemID, "output_index": tool.targetIndex, "delta": event.Delta})
 		return bytesResult(encoded, err)
 	}
@@ -364,6 +376,9 @@ func (e *streamEncoder) closeTool(tool *encodedTool) ([][]byte, error) {
 		encoded, err := encodeSSE("content_block_stop", map[string]any{"type": "content_block_stop", "index": tool.blockIndex})
 		return bytesResult(encoded, err)
 	case Responses:
+		if kind := e.special[tool.name]; kind != "" {
+			return e.closeSpecialTool(tool, kind)
+		}
 		done, err := e.responsesEvent("response.function_call_arguments.done", map[string]any{"item_id": tool.itemID, "output_index": tool.targetIndex, "arguments": tool.arguments.String()})
 		if err != nil {
 			return nil, err
@@ -530,6 +545,9 @@ func (e *streamEncoder) responseReasoningItem(text string) map[string]any {
 }
 
 func (e *streamEncoder) responseToolItem(tool *encodedTool, status string) map[string]any {
+	if tool.specialItem != nil {
+		return tool.specialItem
+	}
 	return map[string]any{"id": tool.itemID, "type": "function_call", "status": status, "arguments": tool.arguments.String(), "call_id": tool.callID, "name": tool.name}
 }
 

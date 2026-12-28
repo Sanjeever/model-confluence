@@ -8,6 +8,8 @@ import (
 )
 
 type streamDecoder struct {
+	// 日志聚合只在完整的特殊工具项到达后解析参数。
+	summary       bool
 	passthrough   bool
 	antigravity   antigravityStreamState
 	protocol      string
@@ -315,6 +317,16 @@ func (d *streamDecoder) decodeResponses(input SSEEvent) ([]streamEvent, error) {
 		if err := json.Unmarshal(input.Data, &source); err != nil {
 			return nil, err
 		}
+		if specialResponseType(source.Item.Type) {
+			d.hadTools = true
+			if d.passthrough {
+				return []streamEvent{{Kind: streamToolStart, Index: source.OutputIndex, CallID: source.Item.CallID}}, nil
+			}
+			if d.summary {
+				return nil, nil
+			}
+			return nil, fmt.Errorf("unexpected Responses tool %q", source.Item.Type)
+		}
 		if source.Item.Type != "function_call" {
 			return nil, nil
 		}
@@ -363,6 +375,24 @@ func (d *streamDecoder) decodeResponses(input SSEEvent) ([]streamEvent, error) {
 		if err := json.Unmarshal(input.Data, &source); err != nil {
 			return nil, err
 		}
+		if specialResponseType(source.Item.Type) && d.summary {
+			var raw struct {
+				Item map[string]json.RawMessage `json:"item"`
+			}
+			if err := json.Unmarshal(input.Data, &raw); err != nil {
+				return nil, err
+			}
+			_, block, err := decodeSpecialHistory(raw.Item, "item")
+			if err != nil {
+				return nil, err
+			}
+			call := block.ToolCall
+			return []streamEvent{
+				{Kind: streamToolStart, Index: source.OutputIndex, CallID: call.ID, Name: call.Name},
+				{Kind: streamToolDelta, Index: source.OutputIndex, CallID: call.ID, Delta: string(call.Arguments)},
+				{Kind: streamToolEnd, Index: source.OutputIndex, CallID: call.ID},
+			}, nil
+		}
 		if source.Item.Type != "function_call" {
 			return nil, nil
 		}
@@ -409,6 +439,9 @@ func (d *streamDecoder) decodeResponses(input SSEEvent) ([]streamEvent, error) {
 		"response.output_text.annotation.added", "response.output_text.annotation.done":
 		return nil, nil
 	default:
+		if d.summary && (eventType == "response.custom_tool_call_input.delta" || eventType == "response.custom_tool_call_input.done" || eventType == "response.shell_call_command.added" || eventType == "response.shell_call_command.delta" || eventType == "response.shell_call_command.done") {
+			return nil, nil
+		}
 		if d.passthrough {
 			return nil, nil
 		}

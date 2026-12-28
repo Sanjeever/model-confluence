@@ -555,7 +555,7 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 		if isCodex {
 			err = h.proxyCodex(w, r.Context(), response, route, inboundProtocol, requestID, attemptID, started, attemptStarted, diagnostics, stream, clientWantsStreamUsage(body))
 		} else if requestMeta.Stream {
-			err = h.proxyStream(w, r.Context(), response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, diagnostics, stream, clientWantsStreamUsage(body))
+			err = h.proxyStream(w, r.Context(), response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, diagnostics, stream, clientWantsStreamUsage(body), &conversion)
 		} else {
 			err = h.proxyBuffered(w, response, route.UpstreamProtocol, inboundProtocol, route.VirtualModel, requestID, attemptID, started, attemptStarted, diagnostics, &conversion)
 		}
@@ -751,7 +751,7 @@ func (h *Handler) proxyBuffered(w http.ResponseWriter, response *http.Response, 
 
 var errStreamFailedAfterContent = errors.New("stream failed after content")
 
-func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, response *http.Response, upstreamProtocol, inboundProtocol, virtualModel, requestID string, attemptID int64, started, attemptStarted time.Time, diagnostics *store.AttemptDiagnostics, stream *streamResponse, includeUsage bool) error {
+func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, response *http.Response, upstreamProtocol, inboundProtocol, virtualModel, requestID string, attemptID int64, started, attemptStarted time.Time, diagnostics *store.AttemptDiagnostics, stream *streamResponse, includeUsage bool, conversion *protocol.Conversion) error {
 	var body io.ReadCloser = response.Body
 	if h.streamIdleTimeout > 0 {
 		body = newIdleTimeoutReader(response.Body, h.streamIdleTimeout)
@@ -768,7 +768,7 @@ func (h *Handler) proxyStream(w http.ResponseWriter, ctx context.Context, respon
 		clientResponseStatus = stream.Status()
 	}
 	committed := false
-	converter, err := protocol.NewStreamConverter(upstreamProtocol, inboundProtocol, virtualModel)
+	converter, err := conversion.Stream(upstreamProtocol, inboundProtocol, virtualModel)
 	if err != nil {
 		status, errorMessage = "failed", err.Error()
 	} else {

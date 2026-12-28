@@ -98,6 +98,10 @@ func (c *StreamConverter) SetChatUsage(enabled bool) {
 }
 
 func NewStreamConverter(from, to, virtualModel string) (*StreamConverter, error) {
+	return new(Conversion).Stream(from, to, virtualModel)
+}
+
+func (c *Conversion) Stream(from, to, virtualModel string) (*StreamConverter, error) {
 	if from != Chat && from != Responses && from != Messages && from != Antigravity {
 		return nil, fmt.Errorf("unsupported source stream protocol %q", from)
 	}
@@ -105,9 +109,13 @@ func NewStreamConverter(from, to, virtualModel string) (*StreamConverter, error)
 		return nil, fmt.Errorf("unsupported target stream protocol %q", to)
 	}
 
+	encoder := newStreamEncoder(to, virtualModel)
+	if to == Responses {
+		encoder.special = c.special
+	}
 	return &StreamConverter{
 		decoder: newStreamDecoder(from),
-		encoder: newStreamEncoder(to, virtualModel),
+		encoder: encoder,
 	}, nil
 }
 
@@ -128,8 +136,12 @@ func (c *StreamConverter) Convert(input SSEEvent) (output [][]byte, semantic, do
 			return nil, false, false, err
 		}
 		output = append(output, encoded...)
-		if event.content() && len(encoded) > 0 {
+		if event.content() && len(encoded) > 0 && !(event.Kind == streamToolStart && c.encoder.special[event.Name] != "") {
 			semantic = true
+		}
+		if c.encoder.emittedSpecial {
+			semantic = true
+			c.encoder.emittedSpecial = false
 		}
 		if event.Kind == streamDone {
 			done = true

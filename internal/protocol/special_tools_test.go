@@ -95,6 +95,25 @@ func TestSpecialToolJSONRoundTrip(t *testing.T) {
 	}
 }
 
+func TestInvalidSpecialArgumentsStayUncommitted(t *testing.T) {
+	var conversion Conversion
+	if _, _, err := conversion.Request([]byte(`{"model":"m","input":"hi","tools":`+specialDefinitions+`}`), Responses, Chat, "real", 256); err != nil {
+		t.Fatal(err)
+	}
+	stream, err := conversion.Stream(Chat, Responses, "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, content, done, err := stream.Convert(SSEEvent{Data: []byte(`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","function":{"name":"shell","arguments":"{}"}}]}}]}`)})
+	if err != nil || content || done {
+		t.Fatalf("premature output %v %v %v", content, done, err)
+	}
+	_, content, done, err = stream.Convert(SSEEvent{Data: []byte(`{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`)})
+	if err == nil || !strings.Contains(err.Error(), "commands") || content || done {
+		t.Fatalf("invalid tool accepted: %v", err)
+	}
+}
+
 func TestSpecialToolRejections(t *testing.T) {
 	for _, tc := range []struct{ input, path string }{
 		{`"input":"hi","tools":[{"type":"shell"},{"type":"function","name":"shell"}]`, "$.tools[1].name"},
