@@ -312,7 +312,7 @@
   "noRequestSessions": "No sessions in this range. Send a stable X-Session-ID header to group new requests.",
   "backToSessions": "Back to sessions",
   "sessionContext": "Context tokens",
-  "sessionTimelineHint": "Cache reads are shown as a share of input. Changes between adjacent successful requests are clues, not confirmed causes. A dash means unavailable.",
+  "sessionTimelineHint": "The percentage shows how much input came from cache. Changes between adjacent successful requests can help explain a drop. A dash means unavailable.",
   "sessionAttempts": "{{amount}} attempts",
   "sessionDiagnostics": "Cache diagnostics",
   "sessionCacheDrop": "Reads fell from {{before}} to {{after}}",

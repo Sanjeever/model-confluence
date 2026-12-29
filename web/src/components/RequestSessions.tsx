@@ -225,7 +225,7 @@ export default function RequestSessions({
             }
             columns={timelineColumns}
             rowID={(row) => row.id}
-            minWidth={1080}
+            minWidth={960}
           />
         </>
       ) : (
@@ -302,6 +302,7 @@ function callColumns(t: TFunction): ColumnDef<Call>[] {
     {
       id: 'request',
       header: t('requestTime'),
+      size: 145,
       cell: ({ row }) => (
         <div>
           <RequestLink
@@ -317,6 +318,7 @@ function callColumns(t: TFunction): ColumnDef<Call>[] {
     {
       id: 'route',
       header: t('upstreamModelProvider'),
+      size: 175,
       cell: ({ row }) => {
         const call = row.original
         const route = [call.provider, call.key_name].filter(Boolean).join(' / ')
@@ -344,14 +346,9 @@ function callColumns(t: TFunction): ColumnDef<Call>[] {
       },
     },
     {
-      accessorKey: 'context_tokens',
-      header: t('sessionContext'),
-      meta: right,
-      cell: ({ row }) => formatCount(row.original.context_tokens),
-    },
-    {
       id: 'cache',
       header: t('cacheReadWrite'),
+      size: 145,
       meta: right,
       cell: ({ row }) => {
         const {
@@ -392,22 +389,31 @@ function callColumns(t: TFunction): ColumnDef<Call>[] {
       },
     },
     {
+      id: 'diagnosis',
+      header: t('sessionDiagnostics'),
+      size: 235,
+      cell: ({ row }) => <CacheDiagnosis call={row.original} />,
+    },
+    {
+      accessorKey: 'context_tokens',
+      header: t('sessionContext'),
+      size: 120,
+      meta: right,
+      cell: ({ row }) => formatCount(row.original.context_tokens),
+    },
+    {
       accessorKey: 'output_tokens',
       header: t('outputTokens'),
+      size: 110,
       meta: right,
       cell: ({ row }) => formatCount(row.original.output_tokens),
     },
     {
       accessorKey: 'first_content_ms',
       header: t('firstContent'),
+      size: 100,
       meta: right,
       cell: ({ row }) => formatDuration(row.original.first_content_ms),
-    },
-    {
-      id: 'diagnosis',
-      header: t('sessionDiagnostics'),
-      size: 240,
-      cell: ({ row }) => <CacheDiagnosis call={row.original} />,
     },
   ]
 }
