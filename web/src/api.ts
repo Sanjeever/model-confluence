@@ -381,6 +381,8 @@ export type AttemptDetail = {
 }
 
 export type RequestDetail = RequestSummary & {
+  /** Scoped client session, when explicitly identified. */
+  session_ref?: string
   replay_of: string
   route_decisions: RouteDecision[] | null
   routing_events: Array<{

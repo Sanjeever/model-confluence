@@ -1,6 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { useMemo } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useIsFetching,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   Link,
   useLocation,
@@ -36,11 +41,18 @@ import {
   type DateRangeValue,
 } from '../components/console'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import RequestSessions from '../components/RequestSessions'
 
 export default function OverviewPage() {
   const { t } = useTranslation()
 
   const [params, setParams] = useSearchParams()
+  const sessions = params.get('view') === 'sessions'
+  const timeline = sessions && !!params.get('session_ref')
+  const client = useQueryClient()
+  const sessionQuery = { queryKey: ['requests', 'sessions'] }
+  const fetchingSessions = useIsFetching(sessionQuery) > 0
   const today = todayRange()
   const dateRange: DateRangeValue = [
     dayjs(params.get('from')).isValid() ? params.get('from')! : today[0],
@@ -78,10 +90,12 @@ export default function OverviewPage() {
     )
   }
   const keys = useQuery({
+    enabled: !timeline,
     queryKey: ['access-key-options'],
     queryFn: () => api<AccessKeyOption[]>('/api/admin/access-key-options'),
   })
   const requests = useQuery({
+    enabled: !sessions,
     queryKey: [
       'requests',
       page,
@@ -238,6 +252,7 @@ export default function OverviewPage() {
       replace: true,
     })
   }
+  const fetching = sessions ? fetchingSessions : requests.isFetching
   return (
     <>
       <PageHeader title={t('requestLog')}>
@@ -247,131 +262,176 @@ export default function OverviewPage() {
           size="icon"
           aria-label={t('refreshRequests')}
           onClick={() => {
-            requests.refetch()
+            if (sessions) client.invalidateQueries(sessionQuery)
+            else requests.refetch()
             if (detailID) detail.refetch()
           }}
-          disabled={requests.isFetching}
+          disabled={fetching}
         >
-          <RefreshCw className={requests.isFetching ? 'animate-spin' : ''} />
+          <RefreshCw className={fetching ? 'animate-spin' : ''} />
         </Button>
       </PageHeader>
-      <div className="filter-bar">
-        <DateRangePicker
-          value={dateRange}
-          onChange={(value) =>
-            update({ from: value[0], to: value[1], page: '1' })
-          }
-        />
-        <FilterSelect
-          placeholder={t('accessKey')}
-          value={keyID}
-          onChange={(value) => update({ access_key_id: value, page: '1' })}
-          searchable
-          options={
-            keys.data?.map((key) => ({
-              value: String(key.id),
-              label: key.archived
-                ? t('archivedKey', { name: key.name })
-                : key.name,
-            })) ?? []
-          }
-        />
-        <SearchField
-          key={requestID}
-          placeholder={t('searchRequestId')}
-          value={requestID}
-          onChange={(value) => update({ request_id: value, page: '1' })}
-          className="sm:ml-auto"
-        />
-      </div>
-      <details className="mb-4 text-xs">
-        <summary className="w-fit cursor-pointer text-muted-foreground">
-          {t('moreFilters')}
-          {Object.values(extraFilters).some(Boolean) ? t('filtersActive') : ''}
-        </summary>
-        <div className="filter-bar mt-3">
-          <FilterSelect
-            placeholder={t('status')}
-            value={extraFilters.status}
-            onChange={(value) => update({ status: value, page: '1' })}
-            options={[
-              { value: 'completed', label: t('completed') },
-              { value: 'failed', label: t('failed') },
-              { value: 'cancelled', label: t('cancelled') },
-              { value: 'in_progress', label: t('inProgress') },
-            ]}
-          />
-          {(['inbound_protocol', 'upstream_protocol'] as const).map((key) => (
-            <FilterSelect
-              key={key}
-              placeholder={
-                key === 'inbound_protocol'
-                  ? t('inboundProtocol')
-                  : t('upstreamProtocol')
-              }
-              value={extraFilters[key]}
-              onChange={(value) => update({ [key]: value, page: '1' })}
-              options={[
-                'chat_completions',
-                'responses',
-                'messages',
-                ...(key === 'upstream_protocol' ? ['antigravity'] : []),
-              ].map((value) => ({ value, label: value }))}
-            />
-          ))}
-          {(
-            [
-              ['provider', t('exactProviderName')],
-              ['virtual_model', t('exactVirtualModelName')],
-              ['upstream_model', t('exactUpstreamModelName')],
-            ] as const
-          ).map(([key, label]) => (
-            <SearchField
-              key={`${key}:${extraFilters[key]}`}
-              placeholder={label}
-              value={extraFilters[key]}
-              onChange={(value) => update({ [key]: value, page: '1' })}
-            />
-          ))}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() =>
+      <Tabs
+        value={sessions ? 'sessions' : 'requests'}
+        onValueChange={(value) =>
+          update({ view: value === 'sessions' ? value : '' })
+        }
+        className="mb-4"
+      >
+        <TabsList aria-label={t('requestLog')}>
+          <TabsTrigger value="requests">{t('requests')}</TabsTrigger>
+          <TabsTrigger value="sessions">{t('requestSessions')}</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {!timeline && (
+        <div className="filter-bar">
+          <DateRangePicker
+            value={dateRange}
+            onChange={(value) =>
               update({
-                ...Object.fromEntries(
-                  Object.keys(extraFilters).map((key) => [key, '']),
-                ),
+                from: value[0],
+                to: value[1],
                 page: '1',
+                session_page: '',
               })
             }
-          >
-            {t('clear')}
-          </Button>
+          />
+          <FilterSelect
+            placeholder={t('accessKey')}
+            value={keyID}
+            onChange={(value) =>
+              update({ access_key_id: value, page: '1', session_page: '' })
+            }
+            searchable
+            options={
+              keys.data?.map((key) => ({
+                value: String(key.id),
+                label: key.archived
+                  ? t('archivedKey', { name: key.name })
+                  : key.name,
+              })) ?? []
+            }
+          />
+          {!sessions && (
+            <SearchField
+              key={requestID}
+              placeholder={t('searchRequestId')}
+              value={requestID}
+              onChange={(value) => update({ request_id: value, page: '1' })}
+              className="sm:ml-auto"
+            />
+          )}
         </div>
-      </details>
-      <ErrorNotice error={requests.error} retry={() => requests.refetch()} />
-      <ErrorNotice error={keys.error} retry={() => keys.refetch()} />
-      <DataTable
-        data={requests.data?.items ?? []}
-        columns={columns}
-        rowID={(row) => row.id}
-        loading={requests.isPending}
-        fetching={requests.isFetching}
-        empty={
-          requestID || keyID
-            ? t('noMatchingRequests')
-            : t('noRequestsInThisDateRange')
-        }
-        total={requests.data?.total ?? 0}
-        pagination={{ pageIndex: page - 1, pageSize }}
-        onPaginationChange={(next) =>
-          update({
-            page: String(next.pageIndex + 1),
-            page_size: String(next.pageSize),
-          })
-        }
-        minWidth={1080}
-      />
+      )}
+      {!timeline && (
+        <ErrorNotice error={keys.error} retry={() => keys.refetch()} />
+      )}
+      {sessions ? (
+        <RequestSessions
+          from={from}
+          to={to}
+          keyID={keyID}
+          live={includesToday(dateRange)}
+          update={update}
+        />
+      ) : (
+        <>
+          <details className="mb-4 text-xs">
+            <summary className="w-fit cursor-pointer text-muted-foreground">
+              {t('moreFilters')}
+              {Object.values(extraFilters).some(Boolean)
+                ? t('filtersActive')
+                : ''}
+            </summary>
+            <div className="filter-bar mt-3">
+              <FilterSelect
+                placeholder={t('status')}
+                value={extraFilters.status}
+                onChange={(value) => update({ status: value, page: '1' })}
+                options={[
+                  { value: 'completed', label: t('completed') },
+                  { value: 'failed', label: t('failed') },
+                  { value: 'cancelled', label: t('cancelled') },
+                  { value: 'in_progress', label: t('inProgress') },
+                ]}
+              />
+              {(['inbound_protocol', 'upstream_protocol'] as const).map(
+                (key) => (
+                  <FilterSelect
+                    key={key}
+                    placeholder={
+                      key === 'inbound_protocol'
+                        ? t('inboundProtocol')
+                        : t('upstreamProtocol')
+                    }
+                    value={extraFilters[key]}
+                    onChange={(value) => update({ [key]: value, page: '1' })}
+                    options={[
+                      'chat_completions',
+                      'responses',
+                      'messages',
+                      ...(key === 'upstream_protocol' ? ['antigravity'] : []),
+                    ].map((value) => ({ value, label: value }))}
+                  />
+                ),
+              )}
+              {(
+                [
+                  ['provider', t('exactProviderName')],
+                  ['virtual_model', t('exactVirtualModelName')],
+                  ['upstream_model', t('exactUpstreamModelName')],
+                ] as const
+              ).map(([key, label]) => (
+                <SearchField
+                  key={`${key}:${extraFilters[key]}`}
+                  placeholder={label}
+                  value={extraFilters[key]}
+                  onChange={(value) => update({ [key]: value, page: '1' })}
+                />
+              ))}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  update({
+                    ...Object.fromEntries(
+                      Object.keys(extraFilters).map((key) => [key, '']),
+                    ),
+                    page: '1',
+                  })
+                }
+              >
+                {t('clear')}
+              </Button>
+            </div>
+          </details>
+          <ErrorNotice
+            error={requests.error}
+            retry={() => requests.refetch()}
+          />
+          <DataTable
+            data={requests.data?.items ?? []}
+            columns={columns}
+            rowID={(row) => row.id}
+            loading={requests.isPending}
+            fetching={requests.isFetching}
+            empty={
+              requestID || keyID
+                ? t('noMatchingRequests')
+                : t('noRequestsInThisDateRange')
+            }
+            total={requests.data?.total ?? 0}
+            pagination={{ pageIndex: page - 1, pageSize }}
+            onPaginationChange={(next) =>
+              update({
+                page: String(next.pageIndex + 1),
+                page_size: String(next.pageSize),
+              })
+            }
+            minWidth={1080}
+          />
+        </>
+      )}
       <RequestDrawer
         detail={detail.data}
         loading={detail.isPending}

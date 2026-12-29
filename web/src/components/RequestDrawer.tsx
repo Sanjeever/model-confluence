@@ -90,6 +90,14 @@ export default function RequestDrawer({
                 <CopyButton value={detail.id} label={t('copyRequestId')} />
               </div>
             )}
+            {detail?.session_ref && (
+              <Link
+                className="text-link text-xs"
+                to={`/requests?view=sessions&session_ref=${detail.session_ref}`}
+              >
+                {t('viewSession')}
+              </Link>
+            )}
             {detail && (
               <CopyButton
                 key={detail.id}
