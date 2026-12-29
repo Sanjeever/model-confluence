@@ -236,7 +236,9 @@ func (h *Handler) generateAuthorized(w http.ResponseWriter, r *http.Request, inb
 	w.Header().Set("X-Request-ID", requestID)
 
 	headersJSON := marshalHeaders(r.Header)
+	sessionRef, sessionSource := observedSession(r.Header, accessKeyID)
 	entry := store.RequestStart{
+		SessionRef: sessionRef, SessionSource: sessionSource,
 		ID: requestID, AccessKeyID: accessKeyID, AccessKeyName: accessKeyName, VirtualModel: requestMeta.Model,
 		InboundProtocol: inboundProtocol, InboundEndpoint: r.URL.Path, Stream: requestMeta.Stream, ReasoningEffort: requestMeta.Effort,
 		ClientIP: h.clientIP.Resolve(r), UserAgent: r.UserAgent(), Headers: headersJSON, Body: body, CreatedAt: started.UTC(),

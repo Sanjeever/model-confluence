@@ -9,6 +9,10 @@ import (
 )
 
 type RequestStart struct {
+	// SessionRef 关联同一访问密钥下的客户端会话。
+	SessionRef string
+	// SessionSource 标明用于归组的请求头。
+	SessionSource   string
 	ID              string
 	AccessKeyID     *int64
 	AccessKeyName   string
@@ -29,7 +33,14 @@ func (s *Store) StartRequest(input RequestStart) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(`INSERT INTO requests (id, status, access_key_id, access_key_name, virtual_model, inbound_protocol, inbound_endpoint, stream, reasoning_effort, client_ip, user_agent, request_headers, request_body, request_body_encoding, created_at) VALUES (?, 'in_progress', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, input.ID, input.AccessKeyID, input.AccessKeyName, input.VirtualModel, input.InboundProtocol, input.InboundEndpoint, input.Stream, nullableString(input.ReasoningEffort), input.ClientIP, nullableString(input.UserAgent), input.Headers, body, encoding, formatTime(input.CreatedAt))
+	_, err = s.db.Exec(`INSERT INTO requests (
+		id, status, access_key_id, access_key_name, virtual_model, inbound_protocol, inbound_endpoint,
+		stream, reasoning_effort, client_ip, user_agent, request_headers, request_body, request_body_encoding,
+		created_at, session_ref, session_source
+	) VALUES (?, 'in_progress', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		input.ID, input.AccessKeyID, input.AccessKeyName, input.VirtualModel, input.InboundProtocol, input.InboundEndpoint,
+		input.Stream, nullableString(input.ReasoningEffort), input.ClientIP, nullableString(input.UserAgent),
+		input.Headers, body, encoding, formatTime(input.CreatedAt), nullableString(input.SessionRef), nullableString(input.SessionSource))
 	return err
 }
 

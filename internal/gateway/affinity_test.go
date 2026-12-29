@@ -4,9 +4,42 @@ import (
 	"github.com/Sanjeever/model-confluence/internal/protocol"
 	"github.com/Sanjeever/model-confluence/internal/store"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestObservedSessionScope(t *testing.T) {
+	a, b := int64(1), int64(2)
+	headers := http.Header{}
+	headers.Set("session_id", "private-session")
+	headers.Set("conversation_id", "other")
+	ref, source := observedSession(headers, &a)
+	if source != "session_id" || len(ref) != 32 || strings.Contains(ref, "private") {
+		t.Fatal(ref, source)
+	}
+	if other, _ := observedSession(headers, &b); other == ref {
+		t.Fatal("crossed access keys")
+	}
+	headers.Set("X-Session-ID", "private-session")
+	if other, name := observedSession(headers, &a); other == ref || name != "X-Session-ID" {
+		t.Fatal("crossed header sources")
+	}
+	if other, _ := observedSession(headers, nil); other != "" {
+		t.Fatal("grouped administrative request")
+	}
+	headers.Set("X-Session-ID", strings.Repeat("x", 513))
+	if other, _ := observedSession(headers, &a); other != "" {
+		t.Fatal("grouped oversized identifier")
+	}
+	for _, name := range []string{"conversation_id", "X-OpenCode-Session", "X-Claude-Code-Session-Id"} {
+		h := http.Header{}
+		h.Set(name, "private-session")
+		if other, source := observedSession(h, &a); other == "" || source != name {
+			t.Fatal(name, source)
+		}
+	}
+}
 
 func TestNativeSessionAffinity(t *testing.T) {
 	headers := http.Header{}

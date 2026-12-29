@@ -184,6 +184,8 @@ func ensureLogPayloadColumns(tx *sql.Tx) error {
 		{table: "attempts", name: "payload_pruned_at", definition: "TEXT"},
 		{table: "requests", name: "upstream_model", definition: "TEXT"},
 		{table: "requests", name: "provider_name", definition: "TEXT"},
+		{table: "requests", name: "session_ref", definition: "TEXT /* 会话摘要 */"},
+		{table: "requests", name: "session_source", definition: "TEXT /* 会话标识来源 */"},
 	}
 	for _, column := range columns {
 		if err := ensureColumn(tx, column.table, column.name, column.definition); err != nil {

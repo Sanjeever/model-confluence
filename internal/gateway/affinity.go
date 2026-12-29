@@ -1,8 +1,10 @@
 package gateway
 
 import (
+	"crypto/sha256"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"sort"
@@ -14,6 +16,25 @@ import (
 
 type sessionIdentity struct {
 	source, value string
+}
+
+// 仅关联客户端显式标识。观察会话不改变路由粘性，也不使用推导出的 OpenCode 标识。
+func observedSession(headers http.Header, accessKeyID *int64) (string, string) {
+	if accessKeyID == nil {
+		return "", ""
+	}
+	for _, name := range []string{"X-Session-ID", "session_id", "conversation_id", "X-OpenCode-Session", "X-Claude-Code-Session-Id"} {
+		value := strings.TrimSpace(headers.Get(name))
+		if value == "" {
+			continue
+		}
+		if len(value) > 512 {
+			return "", ""
+		}
+		digest := sha256.Sum256([]byte(fmt.Sprintf("%d\x00%s\x00%s", *accessKeyID, name, value)))
+		return fmt.Sprintf("%x", digest[:16]), name
+	}
+	return "", ""
 }
 
 func requestSession(headers http.Header) sessionIdentity {

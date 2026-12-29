@@ -1,6 +1,8 @@
 package store
 
 const analyticsIndexes = `
+-- 按会话和时间定位请求，无会话标识的历史记录不占用索引。
+CREATE INDEX IF NOT EXISTS idx_requests_session ON requests(session_ref, created_at, id) WHERE session_ref IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_requests_performance ON requests(created_at, status, total_ms, first_content_ms, id);
 CREATE INDEX IF NOT EXISTS idx_requests_usage ON requests(status, created_at, virtual_model, upstream_model, provider_name, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, reasoning_tokens, total_tokens);
 `
@@ -183,6 +185,10 @@ CREATE TABLE IF NOT EXISTS candidate_protocols (
 
 CREATE TABLE IF NOT EXISTS requests (
     id TEXT PRIMARY KEY,
+    -- 按访问密钥和请求头来源隔离的会话摘要。
+    session_ref TEXT,
+    -- 提供原始会话标识的客户端请求头名称。
+    session_source TEXT,
     status TEXT NOT NULL,
     access_key_id INTEGER REFERENCES access_keys(id),
     access_key_name TEXT,
