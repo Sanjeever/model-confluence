@@ -75,6 +75,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/admin/request-sessions", h.requireSession(http.HandlerFunc(h.requestSessions)))
 	mux.Handle("GET /api/admin/request-sessions/{ref}", h.requireSession(http.HandlerFunc(h.requestSessions)))
 	mux.Handle("GET /api/admin/requests/{id}", h.requireSession(http.HandlerFunc(h.requestDetail)))
+	mux.Handle("GET /api/admin/requests/{id}/cache-comparison", h.requireSession(http.HandlerFunc(h.cacheComparison)))
 	mux.Handle("GET /api/admin/access-keys", h.requireSession(http.HandlerFunc(h.listAccessKeys)))
 	mux.Handle("GET /api/admin/access-key-options", h.requireSession(http.HandlerFunc(h.listAccessKeyOptions)))
 	mux.Handle("GET /api/admin/access-keys/{id}", h.requireSession(http.HandlerFunc(h.activeAccessKey)))
@@ -249,6 +250,15 @@ func (h *Handler) modelNames(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, names)
+}
+
+func (h *Handler) cacheComparison(w http.ResponseWriter, r *http.Request) {
+	result, err := h.store.CompareCacheInputs(r.Context(), r.PathValue("id"), r.URL.Query().Get("previous_id"))
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, result)
 }
 
 func (h *Handler) requestSessions(w http.ResponseWriter, r *http.Request) {

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ArrowLeft, ArrowDownRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -89,6 +90,7 @@ export default function RequestSessions({
   const { t } = useTranslation()
   const [params] = useSearchParams()
   const ref = params.get('session_ref')
+  const timelineColumns = useMemo(() => callColumns(t), [t])
   const prefix = ref ? 'turn' : 'session'
   const page = Math.max(1, Number(params.get(prefix + '_page')) || 1)
   const size = Number(params.get(prefix + '_size')) || 10
@@ -221,7 +223,7 @@ export default function RequestSessions({
                 ? data.data.summary.requests
                 : 0
             }
-            columns={callColumns(t)}
+            columns={timelineColumns}
             rowID={(row) => row.id}
             minWidth={1080}
           />
@@ -446,9 +448,66 @@ function CacheDiagnosis({ call }: { call: Call }) {
           ? changes.map((change) => t('sessionChange_' + change)).join(' · ')
           : t('sessionUnknownReason')}
       </div>
-      {call.previous_id && (
-        <RequestLink id={call.previous_id} label={t('sessionPrevious')} />
-      )}
+      <div className="flex flex-wrap gap-x-3 gap-y-1">
+        {call.previous_id && (
+          <RequestLink id={call.previous_id} label={t('sessionPrevious')} />
+        )}
+        {drop && call.previous_id && !changes.includes('protocol') && (
+          <CompareInputs
+            key={call.previous_id}
+            id={call.id}
+            previous={call.previous_id}
+          />
+        )}
+      </div>
     </div>
+  )
+}
+
+function CompareInputs({ id, previous }: { id: string; previous: string }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const result = useQuery({
+    queryKey: ['requests', 'cache-comparison', id, previous],
+    enabled: open,
+    staleTime: Infinity,
+    queryFn: ({ signal }) =>
+      api<{
+        available: boolean
+        system_changed?: boolean
+        tools_changed?: boolean
+      }>(
+        '/api/admin/requests/' +
+          id +
+          '/cache-comparison?previous_id=' +
+          encodeURIComponent(previous),
+        { signal },
+      ),
+  })
+  if (!open)
+    return (
+      <button
+        type="button"
+        className="text-link cursor-pointer"
+        onClick={() => setOpen(true)}
+      >
+        {t('compareSessionInputs')}
+      </button>
+    )
+  if (result.error)
+    return <ErrorNotice error={result.error} retry={() => result.refetch()} />
+  if (!result.data) return <span role="status">{t('loading')}</span>
+  const { available, system_changed, tools_changed } = result.data
+  return (
+    <span className="basis-full text-muted-foreground" role="status">
+      {!available
+        ? t('sessionInputsUnavailable')
+        : [
+            system_changed && t('sessionSystemChanged'),
+            tools_changed && t('sessionToolsChanged'),
+          ]
+            .filter(Boolean)
+            .join(' · ') || t('sessionInputsUnchanged')}
+    </span>
   )
 }

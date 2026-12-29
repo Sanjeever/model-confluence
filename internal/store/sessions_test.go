@@ -4,12 +4,34 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/Sanjeever/model-confluence/internal/protocol"
 )
+
+func TestCacheInputs(t *testing.T) {
+	for _, tc := range []struct {
+		name, first, second         string
+		systemChanged, toolsChanged bool
+	}{
+		{protocol.Chat, `{"messages":[{"role":"developer","content":"a"},{"role":"user","content":"b"}]}`, `{"messages":[{"content":"a","role":"developer"},{"role":"user","content":"c"}]}`, false, false},
+		{protocol.Responses, `{"instructions":"a","input":"question","tools":[{"name":"read"}]}`, `{"instructions":"a","input":[{"role":"developer","content":"b"}],"tools":[{"name":"write"}]}`, true, true},
+		{protocol.Messages, `{"system":"a","tools":[{"name":"read"}]}`, `{"system":"a","tools":[]}`, false, true},
+		{protocol.Antigravity, `{"request":{"systemInstruction":{"parts":[{"text":"a"}]}}}`, `{"request":{"systemInstruction":{"parts":[{"text":"b"}]}}}`, true, false},
+	} {
+		s1, t1, err := cacheInputs(tc.name, []byte(tc.first))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s2, t2, err := cacheInputs(tc.name, []byte(tc.second))
+		if err != nil || reflect.DeepEqual(s1, s2) == tc.systemChanged || reflect.DeepEqual(t1, t2) == tc.toolsChanged {
+			t.Fatal(tc.name, err)
+		}
+	}
+}
 
 func TestSessionComparisons(t *testing.T) {
 	for _, tc := range []struct {

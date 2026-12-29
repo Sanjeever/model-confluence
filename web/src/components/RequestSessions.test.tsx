@@ -56,29 +56,31 @@ it('preserves list filters and distinguishes a cache drop to zero from missing u
   }
   const fetchMock = vi.fn(async (path: string) =>
     Response.json(
-      path.includes('/request-sessions/')
-        ? {
-            summary,
-            items: [
-              {
-                ...call,
-                id: 'req_b',
-                previous_id: 'req_a',
-                previous_read: 800,
-                cache_read_tokens: 0,
-                changes: ['key'],
-              },
-              {
-                ...call,
-                id: 'req_c',
-                previous_id: 'req_b',
-                previous_read: 800,
-                cache_read_tokens: null,
-                changes: [],
-              },
-            ],
-          }
-        : { items: [summary], total: 11 },
+      path.includes('/cache-comparison')
+        ? { available: true, tools_changed: true }
+        : path.includes('/request-sessions/')
+          ? {
+              summary,
+              items: [
+                {
+                  ...call,
+                  id: 'req_b',
+                  previous_id: 'req_a',
+                  previous_read: 800,
+                  cache_read_tokens: 0,
+                  changes: ['key'],
+                },
+                {
+                  ...call,
+                  id: 'req_c',
+                  previous_id: 'req_b',
+                  previous_read: 800,
+                  cache_read_tokens: null,
+                  changes: [],
+                },
+              ],
+            }
+          : { items: [summary], total: 11 },
     ),
   )
   vi.stubGlobal('fetch', fetchMock)
@@ -96,6 +98,12 @@ it('preserves list filters and distinguishes a cache drop to zero from missing u
   await screen.findByText('Reads fell from 800 to 0')
   expect(screen.getAllByText('0.0%')).toHaveLength(1)
   expect(screen.getByText('Upstream key changed')).toBeTruthy()
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  fireEvent.click(screen.getByText('Compare instructions and tools'))
+  await screen.findByText('Tool definitions changed')
+  expect(fetchMock.mock.calls[2][0]).toBe(
+    '/api/admin/requests/req_b/cache-comparison?previous_id=req_a',
+  )
   expect(screen.getByText('Previous request').getAttribute('href')).toContain(
     '/requests/req_a?session_page=2&session_ref=',
   )

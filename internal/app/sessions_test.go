@@ -49,8 +49,9 @@ func TestRequestSessions(t *testing.T) {
 	handler := New(config.Config{MaxRequestBytes: 1 << 20}, db)
 	start := time.Now().UTC().Add(-time.Minute)
 	var ids []string
-	for range 2 {
-		req := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"v","messages":[{"role":"user","content":"private-prompt"}]}`))
+	for i := range 2 {
+		body := fmt.Sprintf(`{"model":"v","messages":[{"role":"system","content":"private-instructions-%d"},{"role":"user","content":"private-prompt"}]}`, i)
+		req := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+key.Secret)
 		req.Header.Set("X-Session-ID", "private-session")
 		w := httptest.NewRecorder()
@@ -112,5 +113,19 @@ func TestRequestSessions(t *testing.T) {
 	call := timeline.Items[0]
 	if call.ID != ids[1] || call.PreviousID != ids[0] || call.PreviousRead == nil || *call.PreviousRead != 800 || call.CacheRead == nil || *call.CacheRead != 0 || call.Context == nil || *call.Context != 1000 || !slices.Equal(call.Changes, []string{"key"}) {
 		t.Fatalf("unexpected comparison: %+v", call)
+	}
+	comparisonPath := "/api/admin/requests/" + ids[1] + "/cache-comparison?previous_id=" + ids[0]
+	get(comparisonPath, 401, nil)
+	var comparison store.CacheComparison
+	get(comparisonPath, 200, &comparison)
+	if !comparison.Available || !comparison.SystemChanged || comparison.ToolsChanged {
+		t.Fatal(comparison)
+	}
+	if _, err := db.CleanupLogs(t.Context(), start, start.Add(time.Hour), "prune"); err != nil {
+		t.Fatal(err)
+	}
+	get(comparisonPath, 200, &comparison)
+	if comparison.Available {
+		t.Fatal("compared pruned payloads")
 	}
 }
