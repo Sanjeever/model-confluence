@@ -6,6 +6,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+## [1.11.4] - 2026-12-29
+
+[Release notes](docs/releases/1.11.4.md)
+
 ### Added
 
 - Group new requests by explicit client session and access key. Follow each session across models, providers and upstream keys.
@@ -142,7 +146,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 - Preserved omitted tool `strict` settings when converting to Responses and updated Tencent Cloud Token Plan endpoints. Reapply the template to update existing providers.
 
-[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.3...HEAD
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.4...HEAD
+[1.11.4]: https://github.com/Sanjeever/model-confluence/compare/v1.11.3...v1.11.4
 [1.11.3]: https://github.com/Sanjeever/model-confluence/compare/v1.11.2...v1.11.3
 [1.11.2]: https://github.com/Sanjeever/model-confluence/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/Sanjeever/model-confluence/compare/v1.11.0...v1.11.1

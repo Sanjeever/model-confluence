@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+## [1.11.4] - 2026-12-29
+
+[发布说明](docs/releases/1.11.4.zh-CN.md)
+
 ### 新增
 
 - 按客户端显式会话标识和访问密钥归组新请求，追踪会话中的模型、供应商和上游密钥变化。
@@ -142,7 +146,8 @@
 
 - 转入 Responses 时保留工具 `strict` 未指定的语义。更新腾讯云 Token Plan 地址，已有供应商需重新应用模板。
 
-[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.3...HEAD
+[Unreleased]: https://github.com/Sanjeever/model-confluence/compare/v1.11.4...HEAD
+[1.11.4]: https://github.com/Sanjeever/model-confluence/compare/v1.11.3...v1.11.4
 [1.11.3]: https://github.com/Sanjeever/model-confluence/compare/v1.11.2...v1.11.3
 [1.11.2]: https://github.com/Sanjeever/model-confluence/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/Sanjeever/model-confluence/compare/v1.11.0...v1.11.1
