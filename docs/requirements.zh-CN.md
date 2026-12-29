@@ -348,6 +348,8 @@ OAuth 校验、异步登录状态和账号批量导入的单项失败沿用管�
 
 ### 12.3 使用记录页
 
+会话按访问密钥 ID、请求头名称和客户端显式标识的摘要关联新请求。归组独立于密钥粘性，重启和载荷清理后保留，永久删除请求时移除对应历史。协议转换不依赖会话记录。会话查询读取请求元数据和末次尝试，每条请求累计一次用量。相邻比较跨页连续，遇到失败、取消或进行中的请求时中断。按需对比保留的指令和工具定义时，接口返回变化标记，不返回正文。见[会话缓存诊断](operations.zh-CN.md#会话缓存诊断)和[接口测试](../internal/app/sessions_test.go)。
+
 列表按时间倒序，使用服务端分页与筛选；提供时间范围、请求 ID、访问密钥、状态、供应商、虚拟模型、真实模型和入站/上游协议条件，并在 URL 保存查询状态。供应商、真实模型与上游协议匹配同一次 attempt，包含失败后切换的尝试；名称精确匹配。前端查询缓存包含全部服务端查询条件。
 
 请求详情采用宽抽屉，左侧按调用过程选择入站请求、上游尝试和客户端响应，右侧查看对应元数据与载荷。关闭详情返回原列表筛选和分页，摘要不展示与排障无关的配置数量。
@@ -477,6 +479,7 @@ OAuth 校验、异步登录状态和账号批量导入的单项失败沿用管�
 
 | 概念 / 设计依据 | 当前实现与处理边界 | 代码 / 测试依据 |
 | --- | --- | --- |
+| 输入用量（11.3） | Chat 和 Responses 保存的输入已包含缓存读取。会话上下文直接使用该总量，Messages 在读写分量齐全时相加，Antigravity 加回已扣除的读取量。原有用量统计仍跨协议汇总存储的输入字段。 | [用量解析](../internal/protocol/stream_decode.go)、[会话计算](../internal/store/sessions.go) |
 | 明文推理与历史（6.1–6.3） | 六个跨协议方向支持 assistant 的 Chat `reasoning_content`、无签名 Messages `thinking` 与 Responses 明文摘要。Responses 也接受 `reasoning_text` 内容。要求签名或加密历史的上游可能拒绝这些表示。 | [历史测试](../internal/protocol/reasoning_test.go) |
 | 受保护思考与 Messages 兼容（6.3） | Messages 响应转换不保留 signature、redacted_thinking 和 signature_delta。Responses 只提取明文 reasoning summary，不解析 encrypted_content。 | [流式解码](../internal/protocol/stream_decode.go) |
 | 特殊工具与 ID（6.1、7） | Responses 客户端经 Chat 或 Messages 上游支持文本 custom、本地 shell、apply_patch 的 JSON、SSE 与下一轮历史。特殊工具参数收齐并校验后再发原生事件。拒绝语法约束、托管环境和重名声明。跨协议转入 Responses 的请求会将超过 64 字符的调用 ID 映射为请求内短 ID，调用与结果使用同一映射，并避开已有 ID。其他调用和响应 ID 仍会复用，缺少独立源和目标 ID 日志字段。 | [工具往返测试](../internal/gateway/special_tools_test.go)、[ID 测试](../internal/protocol/request_test.go)、[日志 schema](../internal/store/migrations.go) |

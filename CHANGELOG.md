@@ -6,6 +6,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+### Added
+
+- Group new requests by explicit client session and access key. Follow each session across models, providers and upstream keys.
+- Inspect context size, cache reads and writes, reporting coverage and first-content latency. Compare upstream instructions and tools when cache reads fall.
+
 ## [1.11.3] - 2026-12-28
 
 [Release notes](docs/releases/1.11.3.md)

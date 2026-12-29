@@ -117,6 +117,14 @@ In **Client setup**, choose an enabled model and access key. Check the public ga
 
 Expand a provider key or OAuth account to see quota observations by upstream model. Bars show consumption computed from reported percentages or limit and remaining counts. Check the observation time, source request and raw headers. A past reset marks historical data. No private quota endpoint is polled.
 
+### Session cache diagnostics
+
+Open **Requests → Sessions**. Filter by date and access key, then select a session to see all its retained requests in start order, including requests outside the selected dates. Select a timestamp to open request details. **View session** in request details takes you back to the conversation.
+
+Send a distinct `X-Session-ID` per conversation and reuse it across turns. The gateway uses the first nonempty header in this order: `X-Session-ID`, `session_id`, `conversation_id`, `X-OpenCode-Session`, `X-Claude-Code-Session-Id`. Identifiers over 512 bytes, missing identifiers and pre-upgrade records stay outside sessions. The same value under a different header or access key starts a separate group. Session grouping works with key affinity off. Reusing an identifier across tasks merges their history.
+
+Cache read coverage counts requests with a reported value, including zero. A dash indicates missing data. When reads fall between adjacent successful requests, check the account, model, protocol and context size. **Compare instructions and tools** checks the actual upstream requests on demand if both payloads remain and the protocols match. A change can help explain a drop but cannot prove cache eviction or a particular provider policy.
+
 ### Model API examples
 
 Replace the sample access key and virtual model with your own. On macOS or Linux run the following commands.

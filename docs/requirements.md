@@ -186,6 +186,8 @@ Live routing tracks requests in memory after logging starts, shows the actual up
 
 ### 12.3 Requests
 
+Client sessions group new requests by a digest of access key ID, header name and explicit client identifier. Grouping is independent of affinity, survives restart and payload pruning, and adds no state to protocol conversion. Permanent deletion removes the corresponding history. Session queries read request metadata and the last attempt, counting usage once per request. Comparisons span page boundaries but stop at failed, cancelled or pending requests. The optional comparison of retained instructions and tool definitions returns change flags without payload text. See [session diagnostics](operations.md#session-cache-diagnostics) and [API tests](../internal/app/sessions_test.go).
+
 Sort newest first. Keep server pagination and date, ID, key, status, provider, virtual or real model and protocol filters in the URL and query key. Match upstream attributes on one attempt, including failed attempts. Match names exactly. Load metadata first and open details in a wide drawer preserving the list state. Use the timeline to select each payload, compare JSON, inspect SSE, view usage and timings, reveal masked headers and copy or download data. Completed streaming requests show their single-request TPS. Search within a payload only. Replay edits use current configuration and the original key identity with linked records. See [operations](operations.md#console-and-client-requests).
 
 ### 12.4 Configuration
@@ -230,6 +232,7 @@ These findings describe current implementation boundaries. Keep the design targe
 
 | Area | Current behavior and evidence |
 | --- | --- |
+| Input accounting | [Chat and Responses](../internal/protocol/stream_decode.go) retain input inclusive of cache reads. [Session context](../internal/store/sessions.go) uses that total directly, adds reported reads and writes to Messages input when both are known, and restores deducted Antigravity reads. Older usage summaries still aggregate the stored input field across protocols. |
 | Reasoning | [History tests](../internal/protocol/reasoning_test.go) cover assistant text in Chat `reasoning_content`, unsigned Messages `thinking` and plain Responses summaries across all six conversions. Responses also accepts `reasoning_text` content. Providers that require signed or encrypted history may reject these representations. |
 | Protected content | Messages response conversion omits signatures, redacted thinking and signature deltas. Responses extracts plain summaries, leaving encrypted content uninterpreted. |
 | Special tools and IDs | Responses clients can use text custom tools, local shell and apply_patch with Chat and Messages. [Gateway tests](../internal/gateway/special_tools_test.go) cover JSON, SSE and the next turn. Special arguments are assembled and validated before emitting typed events. Grammar constraints, hosted environments and ambiguous names are rejected. Conversion to Responses shortens call IDs over 64 characters consistently within the request, avoiding collisions. Other IDs can be reused and separate source and target log fields are missing. |

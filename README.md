@@ -12,6 +12,7 @@ A single-administrator AI gateway for private deployments. Route Codex, Claude C
 - Preserve same-protocol extensions and convert supported text, SSE, image inputs, client tool calls and [plain reasoning history](docs/requirements.md#17-known-gaps-and-compatibility-limits).
 - Manage providers, access keys and routes. Use [browser sign-in](docs/operations.md#browser-sign-in) or import credentials for Codex and [experimental Antigravity](docs/operations.md#antigravity-oauth).
 - Follow live routing by node and inspect attempts and failover. Compare payloads, review usage, latency and health, preview routes and test compatibility. [Replay and storage controls](docs/operations.md#console-and-client-requests) help investigate requests and manage retention.
+- [Trace an agent session](docs/operations.md#session-cache-diagnostics) across requests. Investigate falling cache reads alongside changes in upstream accounts, context size, instructions and tools.
 
 ## Download and run
 
