@@ -72,6 +72,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/admin/costs", h.requireSession(http.HandlerFunc(h.costs)))
 	mux.Handle("GET /api/admin/model-names", h.requireSession(http.HandlerFunc(h.modelNames)))
 	mux.Handle("GET /api/admin/requests", h.requireSession(http.HandlerFunc(h.listRequests)))
+	mux.Handle("GET /api/admin/request-sessions", h.requireSession(http.HandlerFunc(h.requestSessions)))
+	mux.Handle("GET /api/admin/request-sessions/{ref}", h.requireSession(http.HandlerFunc(h.requestSessions)))
 	mux.Handle("GET /api/admin/requests/{id}", h.requireSession(http.HandlerFunc(h.requestDetail)))
 	mux.Handle("GET /api/admin/access-keys", h.requireSession(http.HandlerFunc(h.listAccessKeys)))
 	mux.Handle("GET /api/admin/access-key-options", h.requireSession(http.HandlerFunc(h.listAccessKeyOptions)))
@@ -247,6 +249,40 @@ func (h *Handler) modelNames(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, names)
+}
+
+func (h *Handler) requestSessions(w http.ResponseWriter, r *http.Request) {
+	page, size, ok := paginationQuery(w, r)
+	if !ok {
+		return
+	}
+	if ref := r.PathValue("ref"); ref != "" {
+		timeline, err := h.store.SessionTimeline(r.Context(), ref, page, size)
+		if errors.Is(err, sql.ErrNoRows) {
+			httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error_code": "request_session_not_found", "error": "请求会话不存在"})
+			return
+		}
+		if err != nil {
+			httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, timeline)
+		return
+	}
+	from, to, ok := requestTimeRange(w, r)
+	if !ok {
+		return
+	}
+	key, ok := optionalIDQuery(w, r, "access_key_id")
+	if !ok {
+		return
+	}
+	sessions, err := h.store.ListSessions(r.Context(), from, to, key, page, size)
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusInternalServerError, apperr.From(err))
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, sessions)
 }
 
 func (h *Handler) listRequests(w http.ResponseWriter, r *http.Request) {

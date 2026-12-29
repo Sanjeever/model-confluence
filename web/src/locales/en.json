@@ -531,6 +531,7 @@
   "error_missing_file": "Missing file field",
   "error_invalid_upload": "Invalid file or file exceeds 1 MiB",
   "error_request_not_found": "Request not found",
+  "error_request_session_not_found": "Request session not found",
   "error_unauthenticated": "Sign in to continue",
   "error_session_create_failed": "Could not start a session",
   "error_password_change_failed": "Could not change the password",

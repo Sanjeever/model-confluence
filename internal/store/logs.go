@@ -225,6 +225,8 @@ type RequestPage struct {
 
 type RequestDetail struct {
 	RequestSummary
+	// SessionRef 供请求详情跳转至同一客户端会话。
+	SessionRef       string                  `json:"session_ref,omitempty"`
 	ReplayOf         string                  `json:"replay_of"`
 	RouteDecisions   []RouteDecision         `json:"route_decisions"`
 	RoutingEvents    []RoutingEvent          `json:"routing_events"`
@@ -349,8 +351,9 @@ func (s *Store) RequestDetail(id string) (RequestDetail, error) {
 	var completedAt sql.NullString
 	var requestBody, responseBody []byte
 	var requestBodyEncoding, responseBodyEncoding string
-	err := s.db.QueryRow(`SELECT r.id, r.status, COALESCE(r.access_key_name, ''), COALESCE(r.virtual_model, ''), r.inbound_protocol, COALESCE((SELECT a.upstream_protocol FROM attempts a WHERE a.request_id = r.id ORDER BY a.position DESC LIMIT 1), ''), r.stream, r.inbound_endpoint, COALESCE(r.reasoning_effort, ''), r.client_ip, COALESCE(r.user_agent, ''), r.response_status, r.first_content_ms, r.total_ms, r.request_headers, r.request_body, r.request_body_encoding, COALESCE(r.response_headers, ''), r.response_body, r.response_body_encoding, r.input_tokens, r.cache_read_tokens, r.cache_write_tokens, r.output_tokens, r.reasoning_tokens, r.total_tokens, COALESCE(r.error_message, ''), r.payload_pruned_at IS NOT NULL, r.created_at, r.completed_at FROM requests r WHERE r.id = ?`, id).Scan(
+	err := s.db.QueryRow(`SELECT r.id, r.status, COALESCE(r.access_key_name, ''), COALESCE(r.virtual_model, ''), r.inbound_protocol, COALESCE((SELECT a.upstream_protocol FROM attempts a WHERE a.request_id = r.id ORDER BY a.position DESC LIMIT 1), ''), r.stream, r.inbound_endpoint, COALESCE(r.reasoning_effort, ''), r.client_ip, COALESCE(r.user_agent, ''), r.response_status, r.first_content_ms, r.total_ms, r.request_headers, r.request_body, r.request_body_encoding, COALESCE(r.response_headers, ''), r.response_body, r.response_body_encoding, r.input_tokens, r.cache_read_tokens, r.cache_write_tokens, r.output_tokens, r.reasoning_tokens, r.total_tokens, COALESCE(r.error_message, ''), r.payload_pruned_at IS NOT NULL, r.created_at, r.completed_at, COALESCE(r.session_ref,'') FROM requests r WHERE r.id = ?`, id).Scan(
 		&detail.ID, &detail.Status, &detail.AccessKeyName, &detail.VirtualModel, &detail.InboundProtocol, &detail.UpstreamProtocol, &detail.Stream, &detail.InboundEndpoint, &detail.ReasoningEffort, &detail.ClientIP, &detail.UserAgent, &responseStatus, &firstContent, &total, &detail.RequestHeaders, &requestBody, &requestBodyEncoding, &detail.ResponseHeaders, &responseBody, &responseBodyEncoding, &inputTokens, &cacheReadTokens, &cacheWriteTokens, &outputTokens, &reasoningTokens, &totalTokens, &detail.ErrorMessage, &detail.PayloadPruned, &createdAt, &completedAt,
+		&detail.SessionRef,
 	)
 	if err != nil {
 		return RequestDetail{}, err

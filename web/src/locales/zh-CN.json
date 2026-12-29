@@ -531,6 +531,7 @@
   "error_missing_file": "缺少 file 文件",
   "error_invalid_upload": "上传文件无效或超过 1 MiB",
   "error_request_not_found": "使用记录不存在",
+  "error_request_session_not_found": "请求会话不存在",
   "error_unauthenticated": "未登录",
   "error_session_create_failed": "无法创建登录会话",
   "error_password_change_failed": "无法修改密码",
