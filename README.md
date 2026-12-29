@@ -71,6 +71,21 @@ These screenshots use an isolated database and a local simulated upstream.
 
 ![Model routes](docs/screenshots/model-routes.png)
 
+## Acknowledgments
+
+We drew on the following projects while developing Model Confluence. We thank their authors and contributors for sharing their work.
+
+| Project | Description |
+| --- | --- |
+| [songquanpeng/one-api](https://github.com/songquanpeng/one-api) | Unifies multiple model providers behind one API and lets administrators manage and distribute access keys. |
+| [QuantumNous/new-api](https://github.com/QuantumNous/new-api) | A self-hosted AI gateway for model routing, access control, usage tracking and cost accounting. |
+| [Wei-Shaw/sub2api](https://github.com/Wei-Shaw/sub2api) | Lets users share access to Claude, OpenAI, Gemini and Grok subscriptions through a single service. |
+| [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) | Exposes tools such as Codex and Claude Code through APIs compatible with OpenAI, Gemini and Claude. |
+| [alexazhou/gt_ai_gateway](https://github.com/alexazhou/gt_ai_gateway) | A lightweight AI gateway that translates between protocols, visualizes requests and optimizes caching. |
+| [zexadev/gemini-web2api-go](https://github.com/zexadev/gemini-web2api-go) | A self-hosted Go service that makes the Gemini web app available through OpenAI-compatible and native Gemini APIs. |
+| [aghub-app/akproxy](https://github.com/aghub-app/akproxy) | Connects existing AI subscriptions to coding tools that support only the OpenAI API. |
+| [Calcium-Ion/AstrLink](https://github.com/Calcium-Ion/AstrLink) | A local gateway that routes AI agent requests across subscriptions and API providers with on-device privacy protection. |
+
 ## License
 
 [MIT](LICENSE)

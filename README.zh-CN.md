@@ -99,6 +99,21 @@ pnpm dev
 
 ![模型路由](docs/screenshots/model-routes.zh-CN.png)
 
+## 致谢
+
+模汇在开发过程中参考了以下项目。感谢各位作者和贡献者的无私分享。
+
+| 项目 | 简介 |
+| --- | --- |
+| [songquanpeng/one-api](https://github.com/songquanpeng/one-api) | 通过统一 API 接入多家模型供应商，支持集中管理和分发访问密钥。 |
+| [QuantumNous/new-api](https://github.com/QuantumNous/new-api) | 可自托管的 AI 网关，支持模型路由、访问控制、用量统计和成本核算。 |
+| [Wei-Shaw/sub2api](https://github.com/Wei-Shaw/sub2api) | 统一接入 Claude、OpenAI、Gemini 和 Grok 等订阅，支持多人共享。 |
+| [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) | 将 Codex、Claude Code 等工具封装为兼容 OpenAI、Gemini 和 Claude 的 API 服务。 |
+| [alexazhou/gt_ai_gateway](https://github.com/alexazhou/gt_ai_gateway) | 轻量级 AI 网关，支持协议转换、请求可视化和缓存优化。 |
+| [zexadev/gemini-web2api-go](https://github.com/zexadev/gemini-web2api-go) | 用 Go 编写的自托管服务，将 Gemini 网页版封装为 OpenAI 兼容接口和 Gemini 原生接口。 |
+| [aghub-app/akproxy](https://github.com/aghub-app/akproxy) | 让仅支持 OpenAI 接口的编程工具也能使用已有的 AI 订阅。 |
+| [Calcium-Ion/AstrLink](https://github.com/Calcium-Ion/AstrLink) | 面向 AI 智能体的本地网关，在订阅和 API 供应商之间路由请求，并在本机提供隐私保护。 |
+
 ## 许可证
 
 本项目使用 [MIT License](LICENSE)。
